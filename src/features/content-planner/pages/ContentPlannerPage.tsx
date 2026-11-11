@@ -32,12 +32,18 @@ import {
   type SaveContentGroupPayload,
 } from '@/features/content-planner/components/PostDetailDrawer'
 import { TargetProgressCell } from '@/features/content-planner/components/TargetProgressCell'
+import {
+  expandContentGroups,
+  groupPlannerRows,
+  type PlannerRow,
+} from '@/features/content-planner/lib/groupPlannerRows'
 import { syncPrimaryTarget } from '@/features/content-planner/lib/targetSync'
 import {
   applySavedView,
   type SavedViewId,
 } from '@/features/content-planner/lib/savedViews'
 import { buildWeeklySummary } from '@/features/content-planner/lib/weeklySummary'
+import { createId } from '@/domain/ids'
 import { useContentPlannerData } from '@/hooks/useContentPlannerData'
 import { labelContentType, labelPlatform, labelStatus } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
@@ -122,16 +128,48 @@ export function ContentPlannerPage() {
     ui.statusFilter,
   ])
 
+  const plannerRows = useMemo(() => {
+    const expanded = expandContentGroups(filteredPosts, posts)
+    return groupPlannerRows(expanded, filteredPosts)
+  }, [filteredPosts, posts])
+
   const weekly = useMemo(
     () => buildWeeklySummary(posts, snapshots, weekStartDay),
     [posts, snapshots, weekStartDay],
   )
+
+  function resolveSelectedPostIds(rowIds: string[] = Object.keys(rowSelection).filter((id) => rowSelection[id])) {
+    const byRowId = new Map(plannerRows.map((row) => [row.id, row] as const))
+    return rowIds.flatMap((rowId) => byRowId.get(rowId)?.posts.map((post) => post.id) ?? [])
+  }
 
   async function persistPatch(postId: string, patch: Partial<Post>) {
     ui.setSaveState('saving')
     try {
       const repos = getLocalRepositories()
       await repos.posts.update(postId, patch)
+      ui.setSaveState('saved')
+      await data.refresh()
+      window.setTimeout(() => {
+        if (usePlannerUiStore.getState().saveState === 'saved') {
+          ui.setSaveState('idle')
+        }
+      }, 1200)
+    } catch (error) {
+      ui.setSaveState('error', error instanceof Error ? error.message : t.planner.save.error)
+    }
+  }
+
+  async function persistRowPatch(row: PlannerRow, patch: Partial<Post>) {
+    ui.setSaveState('saving')
+    try {
+      const repos = getLocalRepositories()
+      const ids = row.posts.map((post) => post.id)
+      if (ids.length === 1) {
+        await repos.posts.update(ids[0]!, patch)
+      } else {
+        await repos.posts.bulkUpdate(ids, patch)
+      }
       ui.setSaveState('saved')
       await data.refresh()
       window.setTimeout(() => {
@@ -248,10 +286,17 @@ export function ContentPlannerPage() {
     }
   }
 
-  async function handleDuplicate(postId: string) {
+  async function handleDuplicateRow(row: PlannerRow) {
     ui.setSaveState('saving')
     try {
-      await getLocalRepositories().posts.duplicate(postId)
+      const repos = getLocalRepositories()
+      const newGroupId = row.posts.length > 1 ? createId() : undefined
+      for (const post of row.posts) {
+        const duplicated = await repos.posts.duplicate(post.id)
+        await repos.posts.update(duplicated.id, {
+          contentGroupId: newGroupId,
+        })
+      }
       ui.setSaveState('saved')
       await data.refresh()
     } catch (error) {
@@ -288,7 +333,7 @@ export function ContentPlannerPage() {
   }
 
   async function handleBulkStatus(status: PostStatus) {
-    const ids = Object.keys(rowSelection).filter((id) => rowSelection[id])
+    const ids = resolveSelectedPostIds()
     if (ids.length === 0) return
     ui.setSaveState('saving')
     try {
@@ -300,7 +345,7 @@ export function ContentPlannerPage() {
     }
   }
 
-  const columns = useMemo<ColumnDef<Post>[]>(
+  const columns = useMemo<ColumnDef<PlannerRow>[]>(
     () => [
       {
         id: 'select',
@@ -317,23 +362,23 @@ export function ContentPlannerPage() {
             type="checkbox"
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
-            aria-label={`select ${row.original.title}`}
+            aria-label={`select ${row.original.primary.title}`}
           />
         ),
         size: 36,
         enableSorting: false,
       },
       {
-        accessorKey: 'scheduledAt',
         id: 'scheduledAt',
+        accessorFn: (row) => row.primary.scheduledAt,
         header: t.planner.columns.scheduledAt,
         cell: ({ row }) => (
           <input
             type="datetime-local"
             className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={toDatetimeLocal(row.original.scheduledAt)}
+            value={toDatetimeLocal(row.original.primary.scheduledAt)}
             onChange={(event) =>
-              void persistPatch(row.original.id, {
+              void persistRowPatch(row.original, {
                 scheduledAt: fromDatetimeLocal(event.target.value),
               })
             }
@@ -342,48 +387,63 @@ export function ContentPlannerPage() {
         size: 170,
       },
       {
-        accessorKey: 'title',
         id: 'title',
+        accessorFn: (row) => row.primary.title,
         header: t.planner.columns.title,
         cell: ({ row }) => (
           <EditableText
-            value={row.original.title}
-            onCommit={(value) => void persistPatch(row.original.id, { title: value || row.original.title })}
+            value={row.original.primary.title}
+            onCommit={(value) =>
+              void persistRowPatch(row.original, {
+                title: value || row.original.primary.title,
+              })
+            }
           />
         ),
         size: 200,
       },
       {
-        accessorKey: 'platform',
         id: 'platform',
+        accessorFn: (row) => row.posts.map((post) => post.platform).join(','),
         header: t.planner.columns.platform,
-        cell: ({ row }) => (
-          <select
-            className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={row.original.platform}
-            onChange={(event) =>
-              void persistPatch(row.original.id, { platform: event.target.value as Platform })
-            }
-          >
-            {PLATFORMS.map((platform) => (
-              <option key={platform} value={platform}>
-                {labelPlatform(t, platform)}
-              </option>
-            ))}
-          </select>
-        ),
+        cell: ({ row }) =>
+          row.original.posts.length === 1 ? (
+            <select
+              className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
+              value={row.original.primary.platform}
+              onChange={(event) =>
+                void persistPatch(row.original.primary.id, {
+                  platform: event.target.value as Platform,
+                })
+              }
+            >
+              {PLATFORMS.map((platform) => (
+                <option key={platform} value={platform}>
+                  {labelPlatform(t, platform)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <ul className="space-y-1">
+              {row.original.posts.map((post) => (
+                <li key={post.id} className="text-xs leading-tight text-foreground">
+                  {labelPlatform(t, post.platform)}
+                </li>
+              ))}
+            </ul>
+          ),
         size: 120,
       },
       {
-        accessorKey: 'contentType',
         id: 'contentType',
+        accessorFn: (row) => row.primary.contentType,
         header: t.planner.columns.contentType,
         cell: ({ row }) => (
           <select
             className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={row.original.contentType}
+            value={row.original.primary.contentType}
             onChange={(event) =>
-              void persistPatch(row.original.id, {
+              void persistRowPatch(row.original, {
                 contentType: event.target.value as ContentType,
               })
             }
@@ -398,15 +458,17 @@ export function ContentPlannerPage() {
         size: 130,
       },
       {
-        accessorKey: 'status',
         id: 'status',
+        accessorFn: (row) => row.primary.status,
         header: t.planner.columns.status,
         cell: ({ row }) => (
           <select
             className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={row.original.status}
+            value={row.original.primary.status}
             onChange={(event) =>
-              void persistPatch(row.original.id, { status: event.target.value as PostStatus })
+              void persistRowPatch(row.original, {
+                status: event.target.value as PostStatus,
+              })
             }
           >
             {POST_STATUSES.map((status) => (
@@ -419,16 +481,16 @@ export function ContentPlannerPage() {
         size: 120,
       },
       {
-        accessorKey: 'publishedAt',
         id: 'publishedAt',
+        accessorFn: (row) => row.primary.publishedAt,
         header: t.planner.columns.publishedAt,
         cell: ({ row }) => (
           <input
             type="datetime-local"
             className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={toDatetimeLocal(row.original.publishedAt)}
+            value={toDatetimeLocal(row.original.primary.publishedAt)}
             onChange={(event) =>
-              void persistPatch(row.original.id, {
+              void persistRowPatch(row.original, {
                 publishedAt: fromDatetimeLocal(event.target.value),
               })
             }
@@ -437,46 +499,46 @@ export function ContentPlannerPage() {
         size: 170,
       },
       {
-        accessorKey: 'creatorId',
         id: 'creatorId',
+        accessorFn: (row) => row.primary.creatorId,
         header: t.planner.columns.creatorId,
         cell: ({ row }) => (
           <CreatorSelect
             creators={creators}
-            value={row.original.creatorId}
+            value={row.original.primary.creatorId}
             unassignedLabel={t.planner.unassigned}
-            onChange={(creatorId) => void persistPatch(row.original.id, { creatorId })}
+            onChange={(creatorId) => void persistRowPatch(row.original, { creatorId })}
           />
         ),
         size: 140,
       },
       {
-        accessorKey: 'caption',
         id: 'caption',
+        accessorFn: (row) => row.primary.caption,
         header: t.planner.columns.caption,
         cell: ({ row }) => (
           <CollapsibleCaption
-            value={row.original.caption ?? ''}
+            value={row.original.primary.caption ?? ''}
             expandLabel={t.planner.expand}
             collapseLabel={t.planner.collapse}
             editLabel={t.planner.editCaption}
             onCommit={(value) =>
-              void persistPatch(row.original.id, { caption: value || undefined })
+              void persistRowPatch(row.original, { caption: value || undefined })
             }
           />
         ),
         size: 260,
       },
       {
-        accessorKey: 'campaignId',
         id: 'campaignId',
+        accessorFn: (row) => row.primary.campaignId,
         header: t.planner.columns.campaignId,
         cell: ({ row }) => (
           <CampaignSelect
             campaigns={campaigns}
-            value={row.original.campaignId}
+            value={row.original.primary.campaignId}
             unassignedLabel={t.planner.unassigned}
-            onChange={(campaignId) => void persistPatch(row.original.id, { campaignId })}
+            onChange={(campaignId) => void persistRowPatch(row.original, { campaignId })}
           />
         ),
         size: 140,
@@ -484,18 +546,27 @@ export function ContentPlannerPage() {
       {
         id: 'targetProgress',
         header: t.planner.columns.targetProgress,
-        cell: ({ row }) => (
-          <TargetProgressCell
-            targetMetricKey={row.original.targetMetricKey}
-            targetMetricValue={row.original.targetMetricValue}
-            actualValue={latestMetricValue(
-              snapshotsByPost.get(row.original.id) ?? [],
-              row.original.targetMetricKey,
-            )}
-          />
-        ),
+        cell: ({ row }) => {
+          const multi = row.original.posts.length > 1
+          return (
+            <div className="space-y-2">
+              {row.original.posts.map((post) => (
+                <TargetProgressCell
+                  key={post.id}
+                  platformLabel={multi ? labelPlatform(t, post.platform) : undefined}
+                  targetMetricKey={post.targetMetricKey}
+                  targetMetricValue={post.targetMetricValue}
+                  actualValue={latestMetricValue(
+                    snapshotsByPost.get(post.id) ?? [],
+                    post.targetMetricKey,
+                  )}
+                />
+              ))}
+            </div>
+          )
+        },
         enableSorting: false,
-        size: 150,
+        size: 160,
       },
       {
         id: 'actions',
@@ -506,7 +577,7 @@ export function ContentPlannerPage() {
               size="sm"
               variant="ghost"
               onClick={() => {
-                setDetailPostId(row.original.id)
+                setDetailPostId(row.original.primary.id)
                 setDrawerMode('edit')
               }}
             >
@@ -515,14 +586,16 @@ export function ContentPlannerPage() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void handleDuplicate(row.original.id)}
+              onClick={() => void handleDuplicateRow(row.original)}
             >
               {t.planner.actions.duplicate}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void handleSoftDelete([row.original.id])}
+              onClick={() =>
+                void handleSoftDelete(row.original.posts.map((post) => post.id))
+              }
             >
               {t.planner.actions.delete}
             </Button>
@@ -532,8 +605,8 @@ export function ContentPlannerPage() {
         size: 200,
       },
       {
-        accessorKey: 'updatedAt',
         id: 'updatedAt',
+        accessorFn: (row) => row.primary.updatedAt,
         header: 'updatedAt',
       },
     ],
@@ -542,7 +615,7 @@ export function ContentPlannerPage() {
   )
 
   const table = useReactTable({
-    data: filteredPosts,
+    data: plannerRows,
     columns,
     state: {
       sorting,
@@ -719,7 +792,7 @@ export function ContentPlannerPage() {
             size="sm"
             variant="outline"
             onClick={() =>
-              void handleSoftDelete(Object.keys(rowSelection).filter((id) => rowSelection[id]))
+              void handleSoftDelete(resolveSelectedPostIds())
             }
           >
             {t.planner.bulk.delete}
@@ -732,7 +805,7 @@ export function ContentPlannerPage() {
           <p className="p-6 text-sm text-muted-foreground">{t.loadingWorkspace}</p>
         ) : data.status === 'error' ? (
           <p className="p-6 text-sm text-danger">{data.error}</p>
-        ) : filteredPosts.length === 0 ? (
+        ) : plannerRows.length === 0 ? (
           <p className="p-6 text-sm text-muted-foreground">{t.planner.empty}</p>
         ) : (
           <table className="min-w-full border-collapse text-sm">

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -91,7 +91,9 @@ describe('Content Planner interactions', () => {
     expect(youtube).toBeChecked()
     await user.click(screen.getByRole('button', { name: '保存详情' }))
 
-    await screen.findByRole('button', { name: '新增内容' })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: '内容详情' })).not.toBeInTheDocument()
+    })
     const after = await repos.posts.list({
       workspaceId: boot.workspace.id,
       brandId: boot.brand.id,
@@ -99,6 +101,16 @@ describe('Content Planner interactions', () => {
     })
     expect(after.items.map((item) => item.platform).sort()).toEqual(['instagram', 'youtube'])
     expect(new Set(after.items.map((item) => item.contentGroupId)).size).toBe(1)
+
+    // Grouped list row shows both platforms once (not two title rows).
+    const titleButtons = await screen.findAllByRole('button', { name: '可编辑内容' })
+    expect(titleButtons).toHaveLength(1)
+    const listRow = titleButtons[0]!.closest('tr')
+    expect(listRow).not.toBeNull()
+    expect(within(listRow!).getAllByText('YouTube').length).toBeGreaterThan(0)
+    expect(within(listRow!).getAllByText('Instagram').length).toBeGreaterThan(0)
+    // Target progress stacks per platform for grouped rows.
+    expect(within(listRow!).getAllByText('无目标').length).toBe(2)
   })
 
   it('opens the import/export dialog from the planner', async () => {

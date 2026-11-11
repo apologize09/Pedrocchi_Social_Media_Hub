@@ -6,25 +6,44 @@ interface TargetProgressCellProps {
   targetMetricKey?: MetricKey
   targetMetricValue?: number
   actualValue: number | null
+  platformLabel?: string
 }
 
 export function TargetProgressCell({
   targetMetricKey,
   targetMetricValue,
   actualValue,
+  platformLabel,
 }: TargetProgressCellProps) {
   const { t } = useLocale()
   const result = calculateTargetProgress(targetMetricKey, targetMetricValue, actualValue)
 
   if (result.kind === 'no_target') {
-    return <span className="text-xs text-muted-foreground">{t.planner.progress.noTarget}</span>
+    return (
+      <div className="space-y-0.5">
+        {platformLabel ? (
+          <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
+        ) : null}
+        <span className="text-xs text-muted-foreground">{t.planner.progress.noTarget}</span>
+      </div>
+    )
   }
   if (result.kind === 'no_data') {
-    return <span className="text-xs text-muted-foreground">{t.planner.progress.noData}</span>
+    return (
+      <div className="space-y-0.5">
+        {platformLabel ? (
+          <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
+        ) : null}
+        <span className="text-xs text-muted-foreground">{t.planner.progress.noData}</span>
+      </div>
+    )
   }
 
   return (
-    <div className="min-w-[120px]">
+    <div className="min-w-[120px] space-y-0.5">
+      {platformLabel ? (
+        <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
+      ) : null}
       <div className="mb-1 flex items-center justify-between text-xs">
         <span className="text-muted-foreground">{targetMetricKey}</span>
         <span className="font-medium tabular-nums text-foreground">
