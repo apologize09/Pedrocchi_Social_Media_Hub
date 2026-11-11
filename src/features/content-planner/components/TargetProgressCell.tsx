@@ -50,6 +50,9 @@ export function TargetProgressCell({
           {Math.round(result.displayPercent)}%
         </span>
       </div>
+      <p className="text-[10px] tabular-nums text-muted-foreground">
+        {actualValue ?? '—'} / {targetMetricValue}
+      </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
         <div
           className="h-full rounded-full bg-brand"

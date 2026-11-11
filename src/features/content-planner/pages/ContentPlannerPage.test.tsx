@@ -33,7 +33,7 @@ describe('Content Planner interactions', () => {
     expect(screen.queryByText('未命名内容')).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText('请输入内容标题')).toBeInTheDocument()
     expect(screen.getByText('发布平台（可多选）')).toBeInTheDocument()
-    expect(screen.getByText('各平台目标指标')).toBeInTheDocument()
+    expect(screen.getByText('各平台目标与完成数')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '创建内容' })).toBeDisabled()
 
     // Opening the create drawer must not write a row yet.
@@ -111,6 +111,63 @@ describe('Content Planner interactions', () => {
     expect(within(listRow!).getAllByText('Instagram').length).toBeGreaterThan(0)
     // Target progress stacks per platform for grouped rows.
     expect(within(listRow!).getAllByText('无目标').length).toBe(2)
+  })
+
+  it('saves manually entered actual metric values from the details drawer', async () => {
+    const user = userEvent.setup()
+    const repos = getLocalRepositories()
+    const boot = await bootstrapLocalWorkspace(repos)
+    await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      title: '录入完成数',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'published',
+      publishedAt: new Date().toISOString(),
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+      targetMetricKey: 'views',
+      targetMetricValue: 1000,
+      targetMetrics: [{ metricKey: 'views', metricValue: 1000 }],
+    })
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/content-planner']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(await screen.findByText('录入完成数')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '详情' }))
+    expect(await screen.findByRole('dialog', { name: '内容详情' })).toBeInTheDocument()
+    expect(screen.getByText('各平台目标与完成数')).toBeInTheDocument()
+
+    const actualInput = screen.getByRole('spinbutton', {
+      name: 'Instagram 观看 完成数',
+    })
+    await user.clear(actualInput)
+    await user.type(actualInput, '850')
+    await user.click(screen.getByRole('button', { name: '保存详情' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: '内容详情' })).not.toBeInTheDocument()
+    })
+
+    const posts = await repos.posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      pageSize: 20,
+    })
+    const post = posts.items.find((item) => item.title === '录入完成数')
+    expect(post).toBeTruthy()
+    const snaps = await repos.metricSnapshots.listByPost(post!.id)
+    expect(snaps.some((snap) => snap.metricKey === 'views' && snap.metricValue === 850)).toBe(
+      true,
+    )
   })
 
   it('opens the import/export dialog from the planner', async () => {

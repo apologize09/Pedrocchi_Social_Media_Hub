@@ -37,6 +37,7 @@ import {
   groupPlannerRows,
   type PlannerRow,
 } from '@/features/content-planner/lib/groupPlannerRows'
+import { persistActualMetrics } from '@/features/content-planner/lib/persistActualMetrics'
 import { syncPrimaryTarget } from '@/features/content-planner/lib/targetSync'
 import {
   applySavedView,
@@ -195,7 +196,7 @@ export function ContentPlannerPage() {
       for (const platform of payload.platforms) {
         const targets = payload.targetsByPlatform[platform] ?? []
         const primary = syncPrimaryTarget(targets)
-        await repos.posts.create({
+        const created = await repos.posts.create({
           workspaceId: data.workspaceId,
           brandId: data.brandId,
           contentGroupId: payload.contentGroupId,
@@ -214,6 +215,13 @@ export function ContentPlannerPage() {
           creatorId: payload.creatorId,
           campaignId: payload.campaignId,
           ...primary,
+        })
+        await persistActualMetrics(repos, {
+          workspaceId: data.workspaceId,
+          brandId: data.brandId,
+          postId: created.id,
+          platform,
+          targets,
         })
       }
       ui.setSaveState('saved')
@@ -255,18 +263,25 @@ export function ContentPlannerPage() {
           ...primary,
         }
         const existingId = existingByPlatform.get(platform)
-        if (existingId) {
-          await repos.posts.update(existingId, shared)
-        } else {
-          await repos.posts.create({
-            workspaceId: data.workspaceId,
-            brandId: data.brandId,
-            platform,
-            assetIds: [],
-            assetLinks: [],
-            ...shared,
-          })
-        }
+        const postId = existingId
+          ? (await repos.posts.update(existingId, shared)).id
+          : (
+              await repos.posts.create({
+                workspaceId: data.workspaceId,
+                brandId: data.brandId,
+                platform,
+                assetIds: [],
+                assetLinks: [],
+                ...shared,
+              })
+            ).id
+        await persistActualMetrics(repos, {
+          workspaceId: data.workspaceId,
+          brandId: data.brandId,
+          postId,
+          platform,
+          targets,
+        })
       }
 
       const toDelete = payload.existing
@@ -879,6 +894,7 @@ export function ContentPlannerPage() {
         open={drawerMode !== 'closed'}
         post={detailPost}
         groupPosts={detailGroupPosts}
+        snapshotsByPost={snapshotsByPost}
         creators={creators}
         campaigns={campaigns}
         onClose={() => {

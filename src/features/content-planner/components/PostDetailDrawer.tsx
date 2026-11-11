@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns'
 import { useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import type { Campaign, Creator, Post } from '@/domain/entities'
+import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
 import {
   CONTENT_TYPES,
   METRIC_KEYS,
@@ -13,6 +13,7 @@ import {
   type Platform,
   type PostStatus,
 } from '@/domain/enums'
+import { latestMetricValue } from '@/domain/metrics/progress'
 import { type PlatformTargetDraft } from '@/features/content-planner/lib/targetSync'
 import { createId } from '@/domain/ids'
 import {
@@ -84,6 +85,8 @@ interface PostDetailDrawerProps {
   post: Post | null
   /** Sibling posts in the same content group (including the opened post). */
   groupPosts?: Post[]
+  /** Snapshots keyed by post id — used to preload actual / completed values. */
+  snapshotsByPost?: Map<string, MetricSnapshot[]>
   creators: Creator[]
   campaigns: Campaign[]
   onClose: () => void
@@ -105,25 +108,41 @@ function fromDatetimeLocal(value: string): string | undefined {
   return new Date(value).toISOString()
 }
 
-function targetsFromPost(post: Post): PlatformTargetDraft[] {
+function targetsFromPost(
+  post: Post,
+  snapshots: MetricSnapshot[] = [],
+): PlatformTargetDraft[] {
+  const withActual = (
+    metricKey: MetricKey,
+    metricValue: number,
+  ): PlatformTargetDraft => ({
+    metricKey,
+    metricValue,
+    actualValue: latestMetricValue(snapshots, metricKey),
+  })
+
   if (post.targetMetrics && post.targetMetrics.length > 0) {
-    return post.targetMetrics.map((item) => ({
-      metricKey: item.metricKey,
-      metricValue: item.metricValue,
-    }))
+    return post.targetMetrics.map((item) => withActual(item.metricKey, item.metricValue))
   }
   if (post.targetMetricKey !== undefined && post.targetMetricValue !== undefined) {
-    return [{ metricKey: post.targetMetricKey, metricValue: post.targetMetricValue }]
+    return [withActual(post.targetMetricKey, post.targetMetricValue)]
   }
   return []
 }
 
-function draftFromPost(post: Post, groupPosts: Post[]): PostFormDraft {
+function draftFromPost(
+  post: Post,
+  groupPosts: Post[],
+  snapshotsByPost: Map<string, MetricSnapshot[]>,
+): PostFormDraft {
   const siblings = groupPosts.length > 0 ? groupPosts : [post]
   const platforms = siblings.map((item) => item.platform)
   const targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>> = {}
   for (const item of siblings) {
-    targetsByPlatform[item.platform] = targetsFromPost(item)
+    targetsByPlatform[item.platform] = targetsFromPost(
+      item,
+      snapshotsByPost.get(item.id) ?? [],
+    )
   }
   return {
     title: post.title,
@@ -163,6 +182,7 @@ export function PostDetailDrawer({
   open,
   post,
   groupPosts = [],
+  snapshotsByPost = new Map(),
   creators,
   campaigns,
   onClose,
@@ -177,6 +197,7 @@ export function PostDetailDrawer({
       mode={mode}
       post={post}
       groupPosts={groupPosts}
+      snapshotsByPost={snapshotsByPost}
       creators={creators}
       campaigns={campaigns}
       onClose={onClose}
@@ -190,6 +211,7 @@ function PostDetailDrawerForm({
   mode,
   post,
   groupPosts,
+  snapshotsByPost,
   creators,
   campaigns,
   onClose,
@@ -199,6 +221,7 @@ function PostDetailDrawerForm({
   mode: 'create' | 'edit'
   post: Post | null
   groupPosts: Post[]
+  snapshotsByPost: Map<string, MetricSnapshot[]>
   creators: Creator[]
   campaigns: Campaign[]
   onClose: () => void
@@ -207,7 +230,9 @@ function PostDetailDrawerForm({
 }) {
   const { t } = useLocale()
   const [draft, setDraft] = useState<PostFormDraft>(() =>
-    mode === 'edit' && post ? draftFromPost(post, groupPosts) : emptyDraft(),
+    mode === 'edit' && post
+      ? draftFromPost(post, groupPosts, snapshotsByPost)
+      : emptyDraft(),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -239,7 +264,7 @@ function PostDetailDrawerForm({
       const exists = current.some((item) => item.metricKey === metricKey)
       const next = exists
         ? current.filter((item) => item.metricKey !== metricKey)
-        : [...current, { metricKey, metricValue: 0 }]
+        : [...current, { metricKey, metricValue: 0, actualValue: null }]
       return {
         ...prev,
         targetsByPlatform: {
@@ -259,6 +284,21 @@ function PostDetailDrawerForm({
           ...prev.targetsByPlatform,
           [platform]: current.map((item) =>
             item.metricKey === metricKey ? { ...item, metricValue: value } : item,
+          ),
+        },
+      }
+    })
+  }
+
+  function setActualValue(platform: Platform, metricKey: MetricKey, value: number | null) {
+    setDraft((prev) => {
+      const current = prev.targetsByPlatform[platform] ?? []
+      return {
+        ...prev,
+        targetsByPlatform: {
+          ...prev.targetsByPlatform,
+          [platform]: current.map((item) =>
+            item.metricKey === metricKey ? { ...item, actualValue: value } : item,
           ),
         },
       }
@@ -527,6 +567,7 @@ function PostDetailDrawerForm({
             <h4 className="text-sm font-medium text-foreground">
               {t.planner.drawer.platformTargets}
             </h4>
+            <p className="text-[11px] text-muted-foreground">{t.planner.drawer.actualHint}</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {activePlatforms.map((platform) => {
                 const selected = draft.targetsByPlatform[platform] ?? []
@@ -538,33 +579,65 @@ function PostDetailDrawerForm({
                     <p className="text-xs font-medium text-muted-foreground">
                       {labelPlatform(t, platform)}
                     </p>
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {METRIC_KEYS.map((metricKey) => {
                         const active = selected.find((item) => item.metricKey === metricKey)
                         return (
-                          <div key={metricKey} className="flex items-center gap-1.5">
-                            <label className="inline-flex min-w-0 flex-1 items-center gap-1.5">
+                          <div key={metricKey} className="space-y-1">
+                            <label className="inline-flex min-w-0 items-center gap-1.5">
                               <input
                                 type="checkbox"
                                 checked={Boolean(active)}
                                 onChange={() => toggleMetric(platform, metricKey)}
                               />
-                              <span className="truncate">{labelMetric(t, metricKey)}</span>
+                              <span className="truncate text-xs">{labelMetric(t, metricKey)}</span>
                             </label>
                             {active ? (
-                              <input
-                                type="number"
-                                min={0}
-                                className="w-16 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-xs"
-                                value={active.metricValue}
-                                onChange={(event) =>
-                                  setMetricValue(
-                                    platform,
-                                    metricKey,
-                                    event.target.value === '' ? 0 : Number(event.target.value),
-                                  )
-                                }
-                              />
+                              <div className="ml-5 flex flex-wrap items-center gap-2">
+                                <label className="inline-flex items-center gap-1">
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {t.planner.drawer.targetValue}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    aria-label={`${labelPlatform(t, platform)} ${labelMetric(t, metricKey)} ${t.planner.drawer.targetValue}`}
+                                    className="w-16 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-xs"
+                                    value={active.metricValue}
+                                    onChange={(event) =>
+                                      setMetricValue(
+                                        platform,
+                                        metricKey,
+                                        event.target.value === ''
+                                          ? 0
+                                          : Number(event.target.value),
+                                      )
+                                    }
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1">
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {t.planner.drawer.actualValue}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    aria-label={`${labelPlatform(t, platform)} ${labelMetric(t, metricKey)} ${t.planner.drawer.actualValue}`}
+                                    className="w-16 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-xs"
+                                    value={active.actualValue ?? ''}
+                                    placeholder="—"
+                                    onChange={(event) =>
+                                      setActualValue(
+                                        platform,
+                                        metricKey,
+                                        event.target.value === ''
+                                          ? null
+                                          : Number(event.target.value),
+                                      )
+                                    }
+                                  />
+                                </label>
+                              </div>
                             ) : null}
                           </div>
                         )

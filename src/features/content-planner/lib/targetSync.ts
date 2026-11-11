@@ -2,7 +2,13 @@ import type { MetricKey } from '@/domain/enums'
 
 export type PlatformTargetDraft = {
   metricKey: MetricKey
+  /** Target goal value for this metric. */
   metricValue: number
+  /**
+   * Manually entered actual / completed value.
+   * `null` means unset (do not write a snapshot on save).
+   */
+  actualValue: number | null
 }
 
 export function syncPrimaryTarget(targets: PlatformTargetDraft[]): {
@@ -17,9 +23,10 @@ export function syncPrimaryTarget(targets: PlatformTargetDraft[]): {
       targetMetrics: undefined,
     }
   }
+  const cleaned = targets.map(({ metricKey, metricValue }) => ({ metricKey, metricValue }))
   return {
-    targetMetricKey: targets[0].metricKey,
-    targetMetricValue: targets[0].metricValue,
-    targetMetrics: targets,
+    targetMetricKey: cleaned[0]!.metricKey,
+    targetMetricValue: cleaned[0]!.metricValue,
+    targetMetrics: cleaned,
   }
 }
