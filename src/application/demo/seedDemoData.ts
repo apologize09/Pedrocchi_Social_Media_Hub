@@ -301,6 +301,21 @@ export async function seedDemoData(
   }
 
   if (!options.force && (await alreadySeeded(repos, options.workspaceId, options.brandId))) {
+    const upgraded = await ensureCrossPlatformDemoGroup(repos, {
+      workspaceId: options.workspaceId,
+      brandId: options.brandId,
+      referenceDate: options.referenceDate ?? new Date(),
+    })
+    if (upgraded.posts > 0) {
+      return {
+        creators: 0,
+        campaigns: 0,
+        posts: upgraded.posts,
+        metricSnapshots: upgraded.metricSnapshots,
+        skipped: false,
+        reason: 'Upgraded demo content groups',
+      }
+    }
     return {
       creators: 0,
       campaigns: 0,
@@ -541,10 +556,69 @@ export async function seedDemoData(
   })
   metricCount += 3
 
-  // Multi-platform content group (mirrors planner contentGroupId UX)
-  const crossGroupId = createId()
+  const cross = await ensureCrossPlatformDemoGroup(repos, {
+    workspaceId: options.workspaceId,
+    brandId: options.brandId,
+    referenceDate: reference,
+    creatorId: creators.get('giulia')?.id,
+    campaignId: campaigns.get('spring')?.id,
+  })
+  postCount += cross.posts
+  metricCount += cross.metricSnapshots
+
+  return {
+    creators: creators.size,
+    campaigns: campaigns.size,
+    posts: postCount,
+    metricSnapshots: metricCount,
+    skipped: false,
+  }
+}
+
+async function ensureCrossPlatformDemoGroup(
+  repos: AppRepositories,
+  options: {
+    workspaceId: string
+    brandId: string
+    referenceDate: Date
+    creatorId?: string
+    campaignId?: string
+  },
+): Promise<{ posts: number; metricSnapshots: number }> {
+  const existing = await repos.posts.list({
+    workspaceId: options.workspaceId,
+    brandId: options.brandId,
+    page: 1,
+    pageSize: 500,
+  })
   const crossTitle = `${DEMO_MARKER} Cross-Platform Launch`
-  const crossPublishedAt = dayIso(reference, -2, 14)
+  if (existing.items.some((post) => post.title === crossTitle && !post.deletedAt)) {
+    return { posts: 0, metricSnapshots: 0 }
+  }
+
+  let creatorId = options.creatorId
+  let campaignId = options.campaignId
+  if (!creatorId || !campaignId) {
+    const [creators, campaigns] = await Promise.all([
+      repos.creators.listByBrand(options.brandId),
+      repos.campaigns.listByBrand(options.brandId),
+    ])
+    creatorId =
+      creatorId ??
+      creators.find((creator) => creator.name.includes('Giulia'))?.id ??
+      creators[0]?.id
+    campaignId =
+      campaignId ??
+      campaigns.find((campaign) => campaign.name.includes('Spring'))?.id ??
+      campaigns[0]?.id
+  }
+
+  const now = nowIso()
+  const crossGroupId = createId()
+  const crossPublishedAt = dayIso(options.referenceDate, -2, 14)
+  let posts = 0
+  let metricSnapshots = 0
+
   for (const spec of [
     {
       platform: 'instagram' as Platform,
@@ -582,14 +656,14 @@ export async function seedDemoData(
       assetIds: [],
       assetLinks: [],
       postUrl: `https://example.com/demo/cross-${spec.platform}`,
-      creatorId: creators.get('giulia')?.id,
-      campaignId: campaigns.get('spring')?.id,
+      creatorId,
+      campaignId,
       targetMetricKey: spec.targetMetricKey,
       targetMetricValue: spec.targetMetricValue,
       targetMetrics: spec.targetMetrics,
       notes: `${DEMO_MARKER} seed v${DEMO_SEED_VERSION} · content group`,
     })
-    postCount += 1
+    posts += 1
     for (const [metricKey, metricValue] of [
       ['views', spec.views],
       ['reach', spec.reach],
@@ -603,20 +677,14 @@ export async function seedDemoData(
         platform: spec.platform,
         metricKey,
         metricValue,
-        capturedAt: dayIso(reference, -2, 16),
+        capturedAt: dayIso(options.referenceDate, -2, 16),
         source: 'manual',
         sourceLabel: `${DEMO_MARKER} seed`,
         createdAt: now,
       })
-      metricCount += 1
+      metricSnapshots += 1
     }
   }
 
-  return {
-    creators: creators.size,
-    campaigns: campaigns.size,
-    posts: postCount,
-    metricSnapshots: metricCount,
-    skipped: false,
-  }
+  return { posts, metricSnapshots }
 }
