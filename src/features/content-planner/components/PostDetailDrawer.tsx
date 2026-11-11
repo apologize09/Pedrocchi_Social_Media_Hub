@@ -309,7 +309,7 @@ function PostDetailDrawerForm({
       />
       <aside
         className={cn(
-          'relative z-10 flex h-full w-full max-w-lg flex-col border-l border-border bg-surface shadow-xl',
+          'relative z-10 flex h-full w-full max-w-xl flex-col border-l border-border bg-surface shadow-xl',
         )}
         role="dialog"
         aria-modal="true"
@@ -526,48 +526,53 @@ function PostDetailDrawerForm({
             <h4 className="text-sm font-medium text-foreground">
               {t.planner.drawer.platformTargets}
             </h4>
-            {activePlatforms.map((platform) => {
-              const selected = draft.targetsByPlatform[platform] ?? []
-              return (
-                <div key={platform} className="space-y-2 border-t border-border/70 pt-3 first:border-t-0 first:pt-0">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {labelPlatform(t, platform)}
-                  </p>
-                  <div className="space-y-2">
-                    {METRIC_KEYS.map((metricKey) => {
-                      const active = selected.find((item) => item.metricKey === metricKey)
-                      return (
-                        <div key={metricKey} className="flex items-center gap-2">
-                          <label className="inline-flex min-w-[7.5rem] items-center gap-1.5">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(active)}
-                              onChange={() => toggleMetric(platform, metricKey)}
-                            />
-                            <span>{labelMetric(t, metricKey)}</span>
-                          </label>
-                          {active ? (
-                            <input
-                              type="number"
-                              min={0}
-                              className="w-28 rounded border border-border bg-background px-2 py-1"
-                              value={active.metricValue}
-                              onChange={(event) =>
-                                setMetricValue(
-                                  platform,
-                                  metricKey,
-                                  event.target.value === '' ? 0 : Number(event.target.value),
-                                )
-                              }
-                            />
-                          ) : null}
-                        </div>
-                      )
-                    })}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {activePlatforms.map((platform) => {
+                const selected = draft.targetsByPlatform[platform] ?? []
+                return (
+                  <div
+                    key={platform}
+                    className="space-y-2 rounded border border-border/70 bg-background p-2.5"
+                  >
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {labelPlatform(t, platform)}
+                    </p>
+                    <div className="space-y-1.5">
+                      {METRIC_KEYS.map((metricKey) => {
+                        const active = selected.find((item) => item.metricKey === metricKey)
+                        return (
+                          <div key={metricKey} className="flex items-center gap-1.5">
+                            <label className="inline-flex min-w-0 flex-1 items-center gap-1.5">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(active)}
+                                onChange={() => toggleMetric(platform, metricKey)}
+                              />
+                              <span className="truncate">{labelMetric(t, metricKey)}</span>
+                            </label>
+                            {active ? (
+                              <input
+                                type="number"
+                                min={0}
+                                className="w-16 shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 text-xs"
+                                value={active.metricValue}
+                                onChange={(event) =>
+                                  setMetricValue(
+                                    platform,
+                                    metricKey,
+                                    event.target.value === '' ? 0 : Number(event.target.value),
+                                  )
+                                }
+                              />
+                            ) : null}
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </section>
 
           <label className="block space-y-1">
