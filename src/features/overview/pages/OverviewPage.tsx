@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns'
 import type { ReactNode } from 'react'
 
+import type { ContentType, Platform } from '@/domain/enums'
 import { AnalyticsFilterBar } from '@/features/analytics/components/AnalyticsFilterBar'
 import { CoverageStrip } from '@/features/analytics/components/CoverageStrip'
 import { formatMetric, formatPercent } from '@/features/analytics/components/format'
@@ -8,6 +9,7 @@ import { GroupBars } from '@/features/analytics/components/GroupBars'
 import { KpiCard } from '@/features/analytics/components/KpiCard'
 import { TrendChart } from '@/features/analytics/components/TrendChart'
 import { useAnalyticsWorkspaceData } from '@/hooks/useAnalyticsWorkspaceData'
+import { labelContentType, labelPlatform, labelStatus } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 
 export function OverviewPage() {
@@ -90,8 +92,20 @@ export function OverviewPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <GroupBars data={data.platformRows} title={t.analytics.sections.platform} />
-        <GroupBars data={data.contentTypeRows} title={t.analytics.sections.contentType} />
+        <GroupBars
+          data={data.platformRows.map((row) => ({
+            ...row,
+            label: labelPlatform(t, row.key as Platform),
+          }))}
+          title={t.analytics.sections.platform}
+        />
+        <GroupBars
+          data={data.contentTypeRows.map((row) => ({
+            ...row,
+            label: labelContentType(t, row.key as ContentType),
+          }))}
+          title={t.analytics.sections.contentType}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -105,7 +119,7 @@ export function OverviewPage() {
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">{post.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {post.platform}
+                      {labelPlatform(t, post.platform)}
                       {post.publishedAt
                         ? ` · ${format(parseISO(post.publishedAt), 'yyyy-MM-dd')}`
                         : ''}
@@ -130,7 +144,7 @@ export function OverviewPage() {
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">{post.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {post.platform} · {post.status}
+                      {labelPlatform(t, post.platform)} · {labelStatus(t, post.status)}
                     </p>
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">
@@ -153,7 +167,7 @@ export function OverviewPage() {
                 <li key={post.id}>
                   <p className="truncate font-medium text-foreground">{post.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {post.platform} · {post.status}
+                    {labelPlatform(t, post.platform)} · {labelStatus(t, post.status)}
                   </p>
                 </li>
               ))}

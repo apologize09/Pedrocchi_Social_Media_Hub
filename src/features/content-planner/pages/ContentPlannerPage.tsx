@@ -34,6 +34,7 @@ import {
 } from '@/features/content-planner/lib/savedViews'
 import { buildWeeklySummary } from '@/features/content-planner/lib/weeklySummary'
 import { useContentPlannerData } from '@/hooks/useContentPlannerData'
+import { labelContentType, labelPlatform, labelStatus } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 import { cn } from '@/lib/utils'
 import { usePlannerUiStore } from '@/stores/plannerUiStore'
@@ -262,7 +263,7 @@ export function ContentPlannerPage() {
           >
             {PLATFORMS.map((platform) => (
               <option key={platform} value={platform}>
-                {platform}
+                {labelPlatform(t, platform)}
               </option>
             ))}
           </select>
@@ -285,7 +286,7 @@ export function ContentPlannerPage() {
           >
             {CONTENT_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {labelContentType(t, type)}
               </option>
             ))}
           </select>
@@ -306,7 +307,7 @@ export function ContentPlannerPage() {
           >
             {POST_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {status}
+                {labelStatus(t, status)}
               </option>
             ))}
           </select>
@@ -554,6 +555,9 @@ export function ContentPlannerPage() {
           onChange={(value) => ui.setPlatformFilter(value as Platform | 'all')}
           options={['all', ...PLATFORMS]}
           allLabel={t.planner.filters.all}
+          getLabel={(value) =>
+            value === 'all' ? t.planner.filters.all : labelPlatform(t, value as Platform)
+          }
         />
         <FilterSelect
           label={t.planner.filters.status}
@@ -561,6 +565,9 @@ export function ContentPlannerPage() {
           onChange={(value) => ui.setStatusFilter(value as PostStatus | 'all')}
           options={['all', ...POST_STATUSES]}
           allLabel={t.planner.filters.all}
+          getLabel={(value) =>
+            value === 'all' ? t.planner.filters.all : labelStatus(t, value as PostStatus)
+          }
         />
         <FilterSelect
           label={t.planner.filters.contentType}
@@ -568,6 +575,9 @@ export function ContentPlannerPage() {
           onChange={(value) => ui.setContentTypeFilter(value as ContentType | 'all')}
           options={['all', ...CONTENT_TYPES]}
           allLabel={t.planner.filters.all}
+          getLabel={(value) =>
+            value === 'all' ? t.planner.filters.all : labelContentType(t, value as ContentType)
+          }
         />
       </div>
 
@@ -588,7 +598,7 @@ export function ContentPlannerPage() {
             <option value="">{t.planner.bulk.setStatus}</option>
             {POST_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {status}
+                {labelStatus(t, status)}
               </option>
             ))}
           </select>
@@ -723,12 +733,14 @@ function FilterSelect({
   onChange,
   options,
   allLabel,
+  getLabel,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   options: readonly string[]
   allLabel: string
+  getLabel?: (value: string) => string
 }) {
   return (
     <label className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -740,7 +752,11 @@ function FilterSelect({
       >
         {options.map((option) => (
           <option key={option} value={option}>
-            {option === 'all' ? allLabel : option}
+            {getLabel
+              ? getLabel(option)
+              : option === 'all'
+                ? allLabel
+                : option}
           </option>
         ))}
       </select>

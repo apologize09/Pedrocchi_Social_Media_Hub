@@ -1,11 +1,13 @@
+import type { ContentType, Platform } from '@/domain/enums'
+import type { GroupMetricRow } from '@/domain/metrics/aggregate'
 import { AnalyticsFilterBar } from '@/features/analytics/components/AnalyticsFilterBar'
 import { CoverageStrip } from '@/features/analytics/components/CoverageStrip'
 import { formatMetric, formatPercent } from '@/features/analytics/components/format'
 import { GroupBars } from '@/features/analytics/components/GroupBars'
 import { KpiCard } from '@/features/analytics/components/KpiCard'
 import { TrendChart } from '@/features/analytics/components/TrendChart'
-import type { GroupMetricRow } from '@/domain/metrics/aggregate'
 import { useAnalyticsWorkspaceData } from '@/hooks/useAnalyticsWorkspaceData'
+import { labelContentType, labelPlatform } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 
 export function AnalyticsPage() {
@@ -74,8 +76,20 @@ export function AnalyticsPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <GroupBars data={data.platformRows} title={t.analytics.sections.platform} />
-        <GroupBars data={data.contentTypeRows} title={t.analytics.sections.contentType} />
+        <GroupBars
+          data={data.platformRows.map((row) => ({
+            ...row,
+            label: labelPlatform(t, row.key as Platform),
+          }))}
+          title={t.analytics.sections.platform}
+        />
+        <GroupBars
+          data={data.contentTypeRows.map((row) => ({
+            ...row,
+            label: labelContentType(t, row.key as ContentType),
+          }))}
+          title={t.analytics.sections.contentType}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

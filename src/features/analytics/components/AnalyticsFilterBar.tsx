@@ -1,5 +1,13 @@
-import { CONTENT_TYPES, METRIC_KEYS, PLATFORMS, type ContentType, type MetricKey, type Platform } from '@/domain/enums'
 import type { Campaign, Creator } from '@/domain/entities'
+import {
+  CONTENT_TYPES,
+  METRIC_KEYS,
+  PLATFORMS,
+  type ContentType,
+  type MetricKey,
+  type Platform,
+} from '@/domain/enums'
+import { labelContentType, labelPlatform } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 import { useAnalyticsFilterStore, type CreatorSortKey } from '@/stores/analyticsFilterStore'
 
@@ -71,7 +79,7 @@ export function AnalyticsFilterBar({
           <option value="all">{t.analytics.filters.all}</option>
           {PLATFORMS.map((platform) => (
             <option key={platform} value={platform}>
-              {platform}
+              {labelPlatform(t, platform)}
             </option>
           ))}
         </select>
@@ -87,7 +95,7 @@ export function AnalyticsFilterBar({
           <option value="all">{t.analytics.filters.all}</option>
           {CONTENT_TYPES.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {labelContentType(t, type)}
             </option>
           ))}
         </select>
