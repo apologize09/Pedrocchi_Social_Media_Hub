@@ -39,8 +39,8 @@ describe('Phase 0/1 app shell', () => {
     const languageGroup = screen.getByRole('group', { name: '语言' })
     await user.click(within(languageGroup).getByRole('button', { name: 'English' }))
 
-    expect(screen.getByRole('heading', { name: 'Social Media Hub' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Social Media Hub' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Content Planner' })).toBeInTheDocument()
   })
 })

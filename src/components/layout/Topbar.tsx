@@ -3,6 +3,7 @@ import { Menu, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/useLocale'
 import { cn } from '@/lib/utils'
+import { useAnalyticsFilterStore } from '@/stores/analyticsFilterStore'
 
 interface TopbarProps {
   onMenuClick: () => void
@@ -18,6 +19,7 @@ export function Topbar({
   bootstrapStatus = 'loading',
 }: TopbarProps) {
   const { locale, setLocale, t } = useLocale()
+  const analyticsFilters = useAnalyticsFilterStore()
 
   const title =
     bootstrapStatus === 'ready' && workspaceName ? workspaceName : t.workspaceName
@@ -48,13 +50,20 @@ export function Topbar({
       <div className="ml-auto flex items-center gap-2">
         <label className="hidden items-center gap-2 rounded-[var(--radius)] border border-border bg-background px-2.5 py-1.5 text-sm text-muted-foreground sm:flex">
           <span className="sr-only">{t.dateRange}</span>
-          <input
-            type="text"
-            readOnly
-            value={t.last7Days}
-            className="w-28 bg-transparent text-foreground outline-none"
+          <select
+            className="bg-transparent text-foreground outline-none"
             aria-label={t.dateRange}
-          />
+            value={analyticsFilters.preset}
+            onChange={(event) =>
+              analyticsFilters.setPreset(event.target.value as typeof analyticsFilters.preset)
+            }
+          >
+            <option value="last7">{t.analytics.presets.last7}</option>
+            <option value="last30">{t.analytics.presets.last30}</option>
+            <option value="thisWeek">{t.analytics.presets.thisWeek}</option>
+            <option value="thisMonth">{t.analytics.presets.thisMonth}</option>
+            <option value="custom">{t.analytics.presets.custom}</option>
+          </select>
         </label>
 
         <label className="hidden items-center gap-2 rounded-[var(--radius)] border border-border bg-background px-2.5 py-1.5 md:flex">

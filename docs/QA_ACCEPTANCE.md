@@ -136,3 +136,10 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Duplicate detection with create/update/skip strategies and confirmed commit only.
 - [x] Rejected-row CSV download and current-view CSV/XLSX export.
 - [x] Import/Export dialog wired into Content Planner; UI does not import Dexie.
+
+### Phase 4 — Overview, Analytics, creator ranking
+- [x] Pure metric aggregation with null≠0, weighted rates, coverage, and prior-period comparison.
+- [x] Shared date-range/filter model across Overview, Analytics, and Creators.
+- [x] Overview KPI cards, trend, platform/content-type breakdown, top posts, upcoming, needs attention.
+- [x] Analytics dimensions, engagement breakdown, campaign table, posting frequency, creator ranking.
+- [x] Creators directory + ranking with minimum sample-size control; Unassigned retained.
