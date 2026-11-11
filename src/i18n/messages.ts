@@ -433,6 +433,87 @@ export const messages = {
         experiment: '实验',
         data_limitation: '数据局限',
       },
+      titles: {
+        weekly: '周度表现报告',
+        monthly: '月度表现报告',
+        custom: '自定义周期表现报告',
+      },
+      cover: {
+        workspace: '工作区：{name}',
+        period: '周期：{start} → {end}（{label}）',
+        generated: '生成时间：{timestamp}',
+        filters: '筛选：{filters}',
+      },
+      publishing: {
+        plannedContents: '计划内容数：{count}',
+        publishedContents: '已发布内容数：{count}',
+        plannedPosts: '计划平台帖数：{count}',
+        publishedPosts: '已发布平台帖数：{count}',
+      },
+      actionsBody: {
+        empty: '当前阈值与样本下无自动建议。',
+        draftNote: '以上建议为草稿，修改内容记录前请人工确认。',
+      },
+      appendix: {
+        coverageNote:
+          '观看覆盖 {views}；触达覆盖 {reach}；合格已发布帖 {eligible}。',
+        provider: '洞察提供方：local-rules-v1',
+        thresholds:
+          '阈值：计划完成率≥{planRatio}，高表现≥{highPerformer}×中位数，低互动≤{lowEngagement}×中位数，目标≥{target}%，覆盖≥{coverage}%，最小样本={minSample}',
+        definitions: '观看 / 触达 / 曝光保持区分；空值 ≠ 0。',
+        crossPlatform: '跨平台合计为各平台上报值之和，不是去重人数。',
+      },
+      value: '数值',
+      insightCopy: {
+        executiveTitle: '执行摘要',
+        executiveClaim:
+          '在 {period}，发布内容 {contentCount} 条，覆盖平台帖 {publishedCount} 条；观看合计 {views}，触达合计 {reach}。',
+        executiveCaveat: '合计为各平台上报值之和，不是去重受众。',
+        coverageTitle: '观看数据覆盖偏低',
+        coverageClaim:
+          '本周期合格已发布帖中仅 {pctViews} 有观看数据（阈值 {threshold}%）。',
+        coverageCaveat: '缺失值按缺失处理，不视为 0。',
+        cadenceTitle: '发布进度落后于计划',
+        cadenceClaim:
+          '已发布内容数（{publishedContent}）低于计划内容数（{plannedContent}）的 {thresholdPct}%。',
+        cadenceCaveat: '建议为草稿，调整排期前请确认。',
+        targetTitle: '目标达成低于阈值',
+        targetClaim: '加权目标达成率为 {achievement}%（阈值 {threshold}%）。',
+        targetCaveat: '仅统计同时具备目标与完成值的帖子。',
+        highViewsTitle: '高于中位数的观看表现',
+        highViewsClaim:
+          '{count} 条帖子的观看超过平台周期中位数的 ≥{multiplier}×（观察结论，非因果）。',
+        highViewsCaveat: '仅在同平台内比较；各平台“观看”定义不同。',
+        lowEngagementTitle: '低于中位数的互动率',
+        lowEngagementClaim:
+          '{count} 条帖子的互动/触达低于周期中位数（{median}%）的 {thresholdPct}%。',
+        lowEngagementCaveat: '观察结论——调整创意/CTA 前请复核。',
+        platformTitle: '观看合计领先平台',
+        platformClaim:
+          '{platform} 本周期观看合计 {views}，覆盖平台帖 {posts} 条。',
+        platformCaveat: '跨平台观看合计不可直接当作可比受众规模。',
+        creatorTitle: '当前排序下的领先创作者',
+        creatorClaim:
+          '{creator} 排名第一：内容 {contentCount} 条，观看合计 {views}。',
+        evidence: {
+          contentCount: '内容数',
+          publishedCount: '平台帖数',
+          views: '观看',
+          reach: '触达',
+          targetAchievement: '目标达成%',
+          eligiblePublished: '合格已发布帖',
+          withViews: '有观看数据',
+          pctViews: '观看覆盖%',
+          thresholdPct: '阈值%',
+          publishedContentCount: '已发布内容数',
+          plannedContentCount: '计划内容数',
+          ratio: '比率',
+          threshold: '阈值',
+          medianEngagementRate: '中位互动率%',
+          creator: '创作者',
+          weightedEngagementRateByReach: '加权互动率(触达)%',
+        },
+      },
     },
   },
   en: {
@@ -877,6 +958,92 @@ export const messages = {
         recommendation: 'Recommendation',
         experiment: 'Experiment',
         data_limitation: 'Data limitation',
+      },
+      titles: {
+        weekly: 'Weekly performance report',
+        monthly: 'Monthly performance report',
+        custom: 'Custom range performance report',
+      },
+      cover: {
+        workspace: 'Workspace: {name}',
+        period: 'Period: {start} → {end} ({label})',
+        generated: 'Generated: {timestamp}',
+        filters: 'Filters: {filters}',
+      },
+      publishing: {
+        plannedContents: 'Planned content units: {count}',
+        publishedContents: 'Published content units: {count}',
+        plannedPosts: 'Planned platform posts: {count}',
+        publishedPosts: 'Published platform posts: {count}',
+      },
+      actionsBody: {
+        empty: 'No automated recommendations for the current thresholds and sample.',
+        draftNote:
+          'These recommendations are drafts. Confirm before changing content records.',
+      },
+      appendix: {
+        coverageNote:
+          'Views coverage {views}; reach coverage {reach}; eligible published posts {eligible}.',
+        provider: 'Insight provider: local-rules-v1',
+        thresholds:
+          'Thresholds: planRatio≥{planRatio}, highPerformer≥{highPerformer}× median, lowEngagement≤{lowEngagement}× median, target≥{target}%, coverage≥{coverage}%, minSample={minSample}',
+        definitions: 'Views / Reach / Impressions remain distinct; null ≠ 0.',
+        crossPlatform:
+          'Cross-platform totals are sums of platform-reported values, not unique people.',
+      },
+      value: 'Value',
+      insightCopy: {
+        executiveTitle: 'Executive summary',
+        executiveClaim:
+          'In {period}, {contentCount} content unit(s) published across {publishedCount} platform post(s); views sum {views}, reach sum {reach}.',
+        executiveCaveat: 'Totals are sums of platform-reported values, not unique audience.',
+        coverageTitle: 'Low views coverage',
+        coverageClaim:
+          'Only {pctViews} of eligible published posts have views in this period (threshold {threshold}%).',
+        coverageCaveat: 'Missing values are treated as missing, not zero.',
+        cadenceTitle: 'Publishing behind plan',
+        cadenceClaim:
+          'Published content units ({publishedContent}) are below {thresholdPct}% of planned content units ({plannedContent}) for the period.',
+        cadenceCaveat: 'Recommendation draft only — confirm before changing schedules.',
+        targetTitle: 'Target achievement below threshold',
+        targetClaim:
+          'Weighted target achievement is {achievement}% (threshold {threshold}%).',
+        targetCaveat: 'Only posts with both target and actual values are included.',
+        highViewsTitle: 'Above-median view performers',
+        highViewsClaim:
+          '{count} post(s) exceeded platform-period median views by ≥{multiplier}× (observation, not causal).',
+        highViewsCaveat:
+          'Compared within platform only; definitions of views differ by platform.',
+        lowEngagementTitle: 'Below-median engagement rate',
+        lowEngagementClaim:
+          '{count} post(s) have engagement/reach below {thresholdPct}% of the period median ({median}%).',
+        lowEngagementCaveat:
+          'Observation only — review creative/CTA before changing records.',
+        platformTitle: 'Leading platform by views sum',
+        platformClaim:
+          '{platform} leads this period with views sum {views} across {posts} platform post(s).',
+        platformCaveat: 'Cross-platform view sums are not comparable audience counts.',
+        creatorTitle: 'Top-ranked creator in current sort',
+        creatorClaim:
+          '{creator} ranks first with {contentCount} content unit(s) and views sum {views}.',
+        evidence: {
+          contentCount: 'contentCount',
+          publishedCount: 'publishedCount',
+          views: 'views',
+          reach: 'reach',
+          targetAchievement: 'targetAchievement%',
+          eligiblePublished: 'eligiblePublished',
+          withViews: 'withViews',
+          pctViews: 'pctViews',
+          thresholdPct: 'thresholdPct',
+          publishedContentCount: 'publishedContentCount',
+          plannedContentCount: 'plannedContentCount',
+          ratio: 'ratio',
+          threshold: 'threshold',
+          medianEngagementRate: 'medianEngagementRate%',
+          creator: 'creator',
+          weightedEngagementRateByReach: 'weightedEngagementRateByReach%',
+        },
       },
     },
   },

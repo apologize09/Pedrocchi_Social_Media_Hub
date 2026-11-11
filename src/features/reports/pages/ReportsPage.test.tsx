@@ -59,8 +59,12 @@ describe('Reports page', () => {
     expect(screen.getByText('规则洞察')).toBeInTheDocument()
     expect(screen.getByText('报告预览')).toBeInTheDocument()
     expect(screen.getByText(/本地规则 v1/)).toBeInTheDocument()
+    expect(await screen.findByText('周度表现报告')).toBeInTheDocument()
+    expect(screen.getAllByText('执行摘要').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/在 .*，发布内容/).length).toBeGreaterThan(0)
 
     await user.selectOptions(screen.getByDisplayValue('周报'), 'monthly')
     expect(screen.getByDisplayValue('月报')).toBeInTheDocument()
+    expect(await screen.findByText('月度表现报告')).toBeInTheDocument()
   })
 })

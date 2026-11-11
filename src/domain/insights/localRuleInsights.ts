@@ -1,4 +1,4 @@
-import type { Post } from '@/domain/entities'
+import type { MetricSnapshot, Post } from '@/domain/entities'
 import type { MetricKey, Platform } from '@/domain/enums'
 import type {
   CoverageStats,
@@ -9,7 +9,11 @@ import type {
   TopPostRow,
 } from '@/domain/metrics/aggregate'
 import { latestMetricValue } from '@/domain/metrics/progress'
-import type { MetricSnapshot } from '@/domain/entities'
+import {
+  DEFAULT_INSIGHT_COPY,
+  fillTemplate,
+  type InsightCopy,
+} from '@/domain/insights/copy'
 import {
   DEFAULT_INSIGHT_THRESHOLDS,
   type Insight,
@@ -31,6 +35,7 @@ export interface InsightInput {
   labels?: {
     period?: string
   }
+  copy?: Partial<InsightCopy> & { evidence?: Partial<InsightCopy['evidence']> }
 }
 
 function median(values: number[]): number | null {
@@ -74,41 +79,66 @@ function engagementRateForPost(
   return (engagements / reach) * 100
 }
 
+function resolveCopy(partial?: InsightInput['copy']): InsightCopy {
+  return {
+    ...DEFAULT_INSIGHT_COPY,
+    ...partial,
+    evidence: {
+      ...DEFAULT_INSIGHT_COPY.evidence,
+      ...partial?.evidence,
+    },
+  }
+}
+
 /** Deterministic local rule insights. Never invents metrics or posts. */
 export function generateLocalRuleInsights(input: InsightInput): Insight[] {
   const thresholds: InsightThresholds = {
     ...DEFAULT_INSIGHT_THRESHOLDS,
     ...input.thresholds,
   }
+  const copy = resolveCopy(input.copy)
   const period = periodIso(input.range)
   const periodLabel = input.labels?.period ?? input.range.label
   const insights: Insight[] = []
   const published = input.publishedPosts
   const sample = published.length
 
-  // 1) Executive summary (observation)
   insights.push({
     id: 'executive-summary',
     category: 'executive_summary',
-    title: 'Executive summary',
-    claim: `In ${periodLabel}, ${input.totals.contentCount} content unit(s) published across ${input.totals.publishedCount} platform post(s); views sum ${input.totals.views ?? '—'}, reach sum ${input.totals.reach ?? '—'}.`,
+    title: copy.executiveTitle,
+    claim: fillTemplate(copy.executiveClaim, {
+      period: periodLabel,
+      contentCount: input.totals.contentCount,
+      publishedCount: input.totals.publishedCount,
+      views: input.totals.views,
+      reach: input.totals.reach,
+    }),
     evidence: [
-      { label: 'contentCount', value: input.totals.contentCount, period: periodLabel },
-      { label: 'publishedCount', value: input.totals.publishedCount, period: periodLabel },
       {
-        label: 'views',
+        label: copy.evidence.contentCount,
+        value: input.totals.contentCount,
+        period: periodLabel,
+      },
+      {
+        label: copy.evidence.publishedCount,
+        value: input.totals.publishedCount,
+        period: periodLabel,
+      },
+      {
+        label: copy.evidence.views,
         value: input.totals.views ?? '—',
         metricKey: 'views',
         period: periodLabel,
       },
       {
-        label: 'reach',
+        label: copy.evidence.reach,
         value: input.totals.reach ?? '—',
         metricKey: 'reach',
         period: periodLabel,
       },
       {
-        label: 'targetAchievement%',
+        label: copy.evidence.targetAchievement,
         value: input.totals.targetAchievement ?? '—',
         period: periodLabel,
       },
@@ -116,10 +146,9 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
     confidence: confidenceFromSample(sample, thresholds.minSampleSize),
     sampleSize: sample,
     period,
-    caveat: 'Totals are sums of platform-reported values, not unique audience.',
+    caveat: copy.executiveCaveat,
   })
 
-  // 2) Data coverage limitation
   if (
     input.coverage.eligiblePublished > 0 &&
     (input.coverage.pctViews === null || input.coverage.pctViews < thresholds.coverageMinPct)
@@ -127,27 +156,33 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
     insights.push({
       id: 'data-coverage',
       category: 'data_limitation',
-      title: 'Low views coverage',
-      claim: `Only ${input.coverage.pctViews === null ? '—' : `${Math.round(input.coverage.pctViews)}%`} of eligible published posts have views in this period (threshold ${thresholds.coverageMinPct}%).`,
+      title: copy.coverageTitle,
+      claim: fillTemplate(copy.coverageClaim, {
+        pctViews:
+          input.coverage.pctViews === null ? '—' : `${Math.round(input.coverage.pctViews)}%`,
+        threshold: thresholds.coverageMinPct,
+      }),
       evidence: [
-        { label: 'eligiblePublished', value: input.coverage.eligiblePublished },
-        { label: 'withViews', value: input.coverage.withViews },
         {
-          label: 'pctViews',
+          label: copy.evidence.eligiblePublished,
+          value: input.coverage.eligiblePublished,
+        },
+        { label: copy.evidence.withViews, value: input.coverage.withViews },
+        {
+          label: copy.evidence.pctViews,
           value: input.coverage.pctViews ?? '—',
           metricKey: 'views',
           period: periodLabel,
         },
-        { label: 'thresholdPct', value: thresholds.coverageMinPct },
+        { label: copy.evidence.thresholdPct, value: thresholds.coverageMinPct },
       ],
       confidence: 'high',
       sampleSize: input.coverage.eligiblePublished,
       period,
-      caveat: 'Missing values are treated as missing, not zero.',
+      caveat: copy.coverageCaveat,
     })
   }
 
-  // 3) Publishing cadence vs plan
   const planned = input.totals.plannedContentCount
   const publishedContent = input.totals.contentCount
   if (planned > 0) {
@@ -156,23 +191,34 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
       insights.push({
         id: 'publishing-cadence',
         category: 'recommendation',
-        title: 'Publishing behind plan',
-        claim: `Published content units (${publishedContent}) are below ${Math.round(thresholds.publishingPlanRatioMin * 100)}% of planned content units (${planned}) for the period.`,
+        title: copy.cadenceTitle,
+        claim: fillTemplate(copy.cadenceClaim, {
+          publishedContent,
+          plannedContent: planned,
+          thresholdPct: Math.round(thresholds.publishingPlanRatioMin * 100),
+        }),
         evidence: [
-          { label: 'publishedContentCount', value: publishedContent, period: periodLabel },
-          { label: 'plannedContentCount', value: planned, period: periodLabel },
-          { label: 'ratio', value: Number(ratio.toFixed(2)) },
-          { label: 'threshold', value: thresholds.publishingPlanRatioMin },
+          {
+            label: copy.evidence.publishedContentCount,
+            value: publishedContent,
+            period: periodLabel,
+          },
+          {
+            label: copy.evidence.plannedContentCount,
+            value: planned,
+            period: periodLabel,
+          },
+          { label: copy.evidence.ratio, value: Number(ratio.toFixed(2)) },
+          { label: copy.evidence.threshold, value: thresholds.publishingPlanRatioMin },
         ],
         confidence: confidenceFromSample(planned, thresholds.minSampleSize),
         sampleSize: planned,
         period,
-        caveat: 'Recommendation draft only — confirm before changing schedules.',
+        caveat: copy.cadenceCaveat,
       })
     }
   }
 
-  // 4) Target achievement risk
   if (
     input.totals.targetAchievement !== null &&
     input.totals.targetAchievement < thresholds.targetAchievementMin
@@ -180,24 +226,26 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
     insights.push({
       id: 'target-risk',
       category: 'recommendation',
-      title: 'Target achievement below threshold',
-      claim: `Weighted target achievement is ${input.totals.targetAchievement.toFixed(1)}% (threshold ${thresholds.targetAchievementMin}%).`,
+      title: copy.targetTitle,
+      claim: fillTemplate(copy.targetClaim, {
+        achievement: input.totals.targetAchievement.toFixed(1),
+        threshold: thresholds.targetAchievementMin,
+      }),
       evidence: [
         {
-          label: 'targetAchievement%',
+          label: copy.evidence.targetAchievement,
           value: Number(input.totals.targetAchievement.toFixed(1)),
           period: periodLabel,
         },
-        { label: 'threshold%', value: thresholds.targetAchievementMin },
+        { label: copy.evidence.thresholdPct, value: thresholds.targetAchievementMin },
       ],
       confidence: confidenceFromSample(sample, thresholds.minSampleSize),
       sampleSize: sample,
       period,
-      caveat: 'Only posts with both target and actual values are included.',
+      caveat: copy.targetCaveat,
     })
   }
 
-  // 5) High performers vs platform median views
   const byPlatform = new Map<Platform, Post[]>()
   for (const post of published) {
     const list = byPlatform.get(post.platform) ?? []
@@ -225,8 +273,11 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
     insights.push({
       id: 'what-worked-high-views',
       category: 'what_worked',
-      title: 'Above-median view performers',
-      claim: `${top.length} post(s) exceeded platform-period median views by ≥${thresholds.highPerformerMultiplier}× (observation, not causal).`,
+      title: copy.highViewsTitle,
+      claim: fillTemplate(copy.highViewsClaim, {
+        count: top.length,
+        multiplier: thresholds.highPerformerMultiplier,
+      }),
       evidence: top.map((item) => ({
         label: item.post.title,
         value: item.views,
@@ -237,11 +288,10 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
       confidence: confidenceFromSample(sample, thresholds.minSampleSize),
       sampleSize: sample,
       period,
-      caveat: 'Compared within platform only; definitions of views differ by platform.',
+      caveat: copy.highViewsCaveat,
     })
   }
 
-  // 6) Underperformed engagement vs median
   const rates = published
     .map((post) => ({
       post,
@@ -258,11 +308,15 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
       insights.push({
         id: 'underperformed-engagement',
         category: 'underperformed',
-        title: 'Below-median engagement rate',
-        claim: `${weak.length} post(s) have engagement/reach below ${Math.round(thresholds.lowEngagementRatio * 100)}% of the period median (${rateMedian.toFixed(1)}%).`,
+        title: copy.lowEngagementTitle,
+        claim: fillTemplate(copy.lowEngagementClaim, {
+          count: weak.length,
+          thresholdPct: Math.round(thresholds.lowEngagementRatio * 100),
+          median: rateMedian.toFixed(1),
+        }),
         evidence: [
           {
-            label: 'medianEngagementRate%',
+            label: copy.evidence.medianEngagementRate,
             value: Number(rateMedian.toFixed(1)),
             period: periodLabel,
           },
@@ -276,12 +330,11 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
         confidence: confidenceFromSample(rates.length, thresholds.minSampleSize),
         sampleSize: rates.length,
         period,
-        caveat: 'Observation only — review creative/CTA before changing records.',
+        caveat: copy.lowEngagementCaveat,
       })
     }
   }
 
-  // 7) Platform highlight (top views platform)
   if (input.platformRows.length > 0) {
     const topPlatform = [...input.platformRows].sort(
       (a, b) => (b.views ?? -1) - (a.views ?? -1),
@@ -289,8 +342,12 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
     insights.push({
       id: 'platform-lead',
       category: 'platform',
-      title: 'Leading platform by views sum',
-      claim: `${topPlatform.label} leads this period with views sum ${topPlatform.views ?? '—'} across ${topPlatform.publishedCount} platform post(s).`,
+      title: copy.platformTitle,
+      claim: fillTemplate(copy.platformClaim, {
+        platform: topPlatform.label,
+        views: topPlatform.views,
+        posts: topPlatform.publishedCount,
+      }),
       evidence: input.platformRows.slice(0, 4).map((row) => ({
         label: row.label,
         value: row.views ?? '—',
@@ -300,24 +357,27 @@ export function generateLocalRuleInsights(input: InsightInput): Insight[] {
       confidence: confidenceFromSample(sample, thresholds.minSampleSize),
       sampleSize: sample,
       period,
-      caveat: 'Cross-platform view sums are not comparable audience counts.',
+      caveat: copy.platformCaveat,
     })
   }
 
-  // 8) Creator highlight
   if (input.creatorRanks.length > 0) {
     const lead = input.creatorRanks[0]!
     insights.push({
       id: 'creator-lead',
       category: 'creator',
-      title: 'Top-ranked creator in current sort',
-      claim: `${lead.creatorName} ranks first with ${lead.contentCount} content unit(s) and views sum ${lead.views ?? '—'}.`,
+      title: copy.creatorTitle,
+      claim: fillTemplate(copy.creatorClaim, {
+        creator: lead.creatorName,
+        contentCount: lead.contentCount,
+        views: lead.views,
+      }),
       evidence: [
-        { label: 'creator', value: lead.creatorName, period: periodLabel },
-        { label: 'contentCount', value: lead.contentCount },
-        { label: 'views', value: lead.views ?? '—', metricKey: 'views' },
+        { label: copy.evidence.creator, value: lead.creatorName, period: periodLabel },
+        { label: copy.evidence.contentCount, value: lead.contentCount },
+        { label: copy.evidence.views, value: lead.views ?? '—', metricKey: 'views' },
         {
-          label: 'weightedEngagementRateByReach%',
+          label: copy.evidence.weightedEngagementRateByReach,
           value: lead.weightedEngagementRateByReach ?? '—',
         },
       ],

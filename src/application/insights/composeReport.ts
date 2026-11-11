@@ -2,6 +2,7 @@ import { formatISO } from 'date-fns'
 
 import type { InsightInput } from '@/domain/insights/localRuleInsights'
 import { generateLocalRuleInsights } from '@/domain/insights/localRuleInsights'
+import { fillTemplate } from '@/domain/insights/copy'
 import type {
   Insight,
   InsightThresholds,
@@ -10,6 +11,61 @@ import type {
   ReportSection,
 } from '@/domain/insights/types'
 import { DEFAULT_INSIGHT_THRESHOLDS } from '@/domain/insights/types'
+
+export interface ReportLocale {
+  sectionTitles: {
+    cover: string
+    executive: string
+    kpi: string
+    platform: string
+    content: string
+    creator: string
+    publishing: string
+    learnings: string
+    actions: string
+    appendix: string
+  }
+  labels: {
+    views: string
+    reach: string
+    engagements: string
+    rate: string
+    target: string
+    posts: string
+    contents: string
+    name: string
+    coverage: string
+    value: string
+  }
+  titles: {
+    weekly: string
+    monthly: string
+    custom: string
+  }
+  cover: {
+    workspace: string
+    period: string
+    generated: string
+    filters: string
+  }
+  publishing: {
+    plannedContents: string
+    publishedContents: string
+    plannedPosts: string
+    publishedPosts: string
+  }
+  actions: {
+    empty: string
+    draftNote: string
+  }
+  appendix: {
+    coverageNote: string
+    provider: string
+    thresholds: string
+    definitions: string
+    crossPlatform: string
+  }
+}
 
 export interface ComposeReportInput extends InsightInput {
   kind: ReportKind
@@ -20,34 +76,18 @@ export interface ComposeReportInput extends InsightInput {
   insights?: Insight[]
   thresholds?: Partial<InsightThresholds>
   generatedAt?: Date
-  locale?: {
-    sectionTitles: {
-      cover: string
-      executive: string
-      kpi: string
-      platform: string
-      content: string
-      creator: string
-      publishing: string
-      learnings: string
-      actions: string
-      appendix: string
-    }
-    labels: {
-      views: string
-      reach: string
-      engagements: string
-      rate: string
-      target: string
-      posts: string
-      contents: string
-      name: string
-      coverage: string
-    }
+  locale?: Partial<ReportLocale> & {
+    sectionTitles?: Partial<ReportLocale['sectionTitles']>
+    labels?: Partial<ReportLocale['labels']>
+    titles?: Partial<ReportLocale['titles']>
+    cover?: Partial<ReportLocale['cover']>
+    publishing?: Partial<ReportLocale['publishing']>
+    actions?: Partial<ReportLocale['actions']>
+    appendix?: Partial<ReportLocale['appendix']>
   }
 }
 
-const defaultLocale: ComposeReportInput['locale'] = {
+const defaultLocale: ReportLocale = {
   sectionTitles: {
     cover: 'Cover',
     executive: 'Executive Summary',
@@ -70,21 +110,62 @@ const defaultLocale: ComposeReportInput['locale'] = {
     contents: 'Content units',
     name: 'Name',
     coverage: 'Coverage',
+    value: 'Value',
+  },
+  titles: {
+    weekly: 'Weekly performance report',
+    monthly: 'Monthly performance report',
+    custom: 'Custom range performance report',
+  },
+  cover: {
+    workspace: 'Workspace: {name}',
+    period: 'Period: {start} → {end} ({label})',
+    generated: 'Generated: {timestamp}',
+    filters: 'Filters: {filters}',
+  },
+  publishing: {
+    plannedContents: 'Planned content units: {count}',
+    publishedContents: 'Published content units: {count}',
+    plannedPosts: 'Planned platform posts: {count}',
+    publishedPosts: 'Published platform posts: {count}',
+  },
+  actions: {
+    empty: 'No automated recommendations for the current thresholds and sample.',
+    draftNote: 'These recommendations are drafts. Confirm before changing content records.',
+  },
+  appendix: {
+    coverageNote:
+      'Views coverage {views}; reach coverage {reach}; eligible published posts {eligible}.',
+    provider: 'Insight provider: local-rules-v1',
+    thresholds:
+      'Thresholds: planRatio≥{planRatio}, highPerformer≥{highPerformer}× median, lowEngagement≤{lowEngagement}× median, target≥{target}%, coverage≥{coverage}%, minSample={minSample}',
+    definitions: 'Views / Reach / Impressions remain distinct; null ≠ 0.',
+    crossPlatform:
+      'Cross-platform totals are sums of platform-reported values, not unique people.',
   },
 }
 
-function titleForKind(kind: ReportKind, custom?: string): string {
+function resolveLocale(partial?: ComposeReportInput['locale']): ReportLocale {
+  return {
+    sectionTitles: { ...defaultLocale.sectionTitles, ...partial?.sectionTitles },
+    labels: { ...defaultLocale.labels, ...partial?.labels },
+    titles: { ...defaultLocale.titles, ...partial?.titles },
+    cover: { ...defaultLocale.cover, ...partial?.cover },
+    publishing: { ...defaultLocale.publishing, ...partial?.publishing },
+    actions: { ...defaultLocale.actions, ...partial?.actions },
+    appendix: { ...defaultLocale.appendix, ...partial?.appendix },
+  }
+}
+
+function titleForKind(kind: ReportKind, titles: ReportLocale['titles'], custom?: string): string {
   if (custom) return custom
-  if (kind === 'weekly') return 'Weekly performance report'
-  if (kind === 'monthly') return 'Monthly performance report'
-  return 'Custom range performance report'
+  if (kind === 'weekly') return titles.weekly
+  if (kind === 'monthly') return titles.monthly
+  return titles.custom
 }
 
 export function composeReport(input: ComposeReportInput): ReportDocument {
-  const locale = {
-    sectionTitles: { ...defaultLocale!.sectionTitles, ...input.locale?.sectionTitles },
-    labels: { ...defaultLocale!.labels, ...input.locale?.labels },
-  }
+  const locale = resolveLocale(input.locale)
   const thresholds = { ...DEFAULT_INSIGHT_THRESHOLDS, ...input.thresholds }
   const insights =
     input.insights ??
@@ -94,23 +175,30 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
     })
   const generatedAt = (input.generatedAt ?? new Date()).toISOString()
   const periodLabel = input.labels?.period ?? input.range.label
+  const reportTitle = titleForKind(input.kind, locale.titles, input.reportTitle)
 
-  const coverageNote = `Views coverage ${
-    input.coverage.pctViews === null ? '—' : `${Math.round(input.coverage.pctViews)}%`
-  }; reach coverage ${
-    input.coverage.pctReach === null ? '—' : `${Math.round(input.coverage.pctReach)}%`
-  }; eligible published posts ${input.coverage.eligiblePublished}.`
+  const coverageNote = fillTemplate(locale.appendix.coverageNote, {
+    views:
+      input.coverage.pctViews === null ? '—' : `${Math.round(input.coverage.pctViews)}%`,
+    reach:
+      input.coverage.pctReach === null ? '—' : `${Math.round(input.coverage.pctReach)}%`,
+    eligible: input.coverage.eligiblePublished,
+  })
 
   const sections: ReportSection[] = [
     {
       id: 'cover',
       title: locale.sectionTitles.cover,
-      body: `${input.brandName} · ${titleForKind(input.kind, input.reportTitle)}`,
+      body: `${input.brandName} · ${reportTitle}`,
       bullets: [
-        `Workspace: ${input.workspaceName}`,
-        `Period: ${formatISO(input.range.start, { representation: 'date' })} → ${formatISO(input.range.end, { representation: 'date' })} (${periodLabel})`,
-        `Generated: ${generatedAt}`,
-        `Filters: ${input.filtersSummary}`,
+        fillTemplate(locale.cover.workspace, { name: input.workspaceName }),
+        fillTemplate(locale.cover.period, {
+          start: formatISO(input.range.start, { representation: 'date' }),
+          end: formatISO(input.range.end, { representation: 'date' }),
+          label: periodLabel,
+        }),
+        fillTemplate(locale.cover.generated, { timestamp: generatedAt }),
+        fillTemplate(locale.cover.filters, { filters: input.filtersSummary }),
       ],
     },
     {
@@ -128,7 +216,7 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
       id: 'kpi',
       title: locale.sectionTitles.kpi,
       table: {
-        headers: [locale.labels.name, 'Value'],
+        headers: [locale.labels.name, locale.labels.value],
         rows: [
           [locale.labels.contents, input.totals.contentCount],
           [locale.labels.posts, input.totals.publishedCount],
@@ -220,10 +308,16 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
       id: 'publishing',
       title: locale.sectionTitles.publishing,
       bullets: [
-        `Planned content units: ${input.totals.plannedContentCount}`,
-        `Published content units: ${input.totals.contentCount}`,
-        `Planned platform posts: ${input.totals.plannedCount}`,
-        `Published platform posts: ${input.totals.publishedCount}`,
+        fillTemplate(locale.publishing.plannedContents, {
+          count: input.totals.plannedContentCount,
+        }),
+        fillTemplate(locale.publishing.publishedContents, {
+          count: input.totals.contentCount,
+        }),
+        fillTemplate(locale.publishing.plannedPosts, { count: input.totals.plannedCount }),
+        fillTemplate(locale.publishing.publishedPosts, {
+          count: input.totals.publishedCount,
+        }),
       ],
       insightIds: insights
         .filter((item) => item.id === 'publishing-cadence')
@@ -250,25 +344,32 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
         .map((item) => `${item.title}: ${item.claim}`),
       body:
         insights.filter((item) => item.category === 'recommendation').length === 0
-          ? 'No automated recommendations for the current thresholds and sample.'
-          : 'These recommendations are drafts. Confirm before changing content records.',
+          ? locale.actions.empty
+          : locale.actions.draftNote,
     },
     {
       id: 'appendix',
       title: locale.sectionTitles.appendix,
       bullets: [
         coverageNote,
-        `Insight provider: local-rules-v1`,
-        `Thresholds: planRatio≥${thresholds.publishingPlanRatioMin}, highPerformer≥${thresholds.highPerformerMultiplier}× median, lowEngagement≤${thresholds.lowEngagementRatio}× median, target≥${thresholds.targetAchievementMin}%, coverage≥${thresholds.coverageMinPct}%, minSample=${thresholds.minSampleSize}`,
-        'Views / Reach / Impressions remain distinct; null ≠ 0.',
-        'Cross-platform totals are sums of platform-reported values, not unique people.',
+        locale.appendix.provider,
+        fillTemplate(locale.appendix.thresholds, {
+          planRatio: thresholds.publishingPlanRatioMin,
+          highPerformer: thresholds.highPerformerMultiplier,
+          lowEngagement: thresholds.lowEngagementRatio,
+          target: thresholds.targetAchievementMin,
+          coverage: thresholds.coverageMinPct,
+          minSample: thresholds.minSampleSize,
+        }),
+        locale.appendix.definitions,
+        locale.appendix.crossPlatform,
       ],
     },
   ]
 
   return {
     kind: input.kind,
-    title: titleForKind(input.kind, input.reportTitle),
+    title: reportTitle,
     brandName: input.brandName,
     workspaceName: input.workspaceName,
     generatedAt,

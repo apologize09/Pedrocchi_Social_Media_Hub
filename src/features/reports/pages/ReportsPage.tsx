@@ -70,6 +70,20 @@ export function ReportsPage() {
     [data.contentTypeRows, t],
   )
 
+  const periodLabel = useMemo(() => {
+    const presets = t.analytics.presets
+    if (range.label in presets) {
+      return presets[range.label as keyof typeof presets]
+    }
+    if (range.label.startsWith('previous:')) {
+      const base = range.label.slice('previous:'.length)
+      const baseLabel =
+        base in presets ? presets[base as keyof typeof presets] : base
+      return `${baseLabel} · prev`
+    }
+    return range.label
+  }, [range.label, t])
+
   const filtersSummary = useMemo(() => {
     const platform =
       filters.platform === 'all' ? t.analytics.filters.all : labelPlatform(t, filters.platform)
@@ -78,13 +92,20 @@ export function ReportsPage() {
         ? t.analytics.filters.all
         : labelContentType(t, filters.contentType)
     return [
-      `${t.analytics.filters.period}=${range.label}`,
+      `${t.analytics.filters.period}=${periodLabel}`,
       `${t.analytics.filters.platform}=${platform}`,
       `${t.analytics.filters.contentType}=${contentType}`,
       `${t.analytics.filters.creator}=${filters.creatorId}`,
       `${t.analytics.filters.campaign}=${filters.campaignId}`,
     ].join(' · ')
-  }, [filters.campaignId, filters.contentType, filters.creatorId, filters.platform, range.label, t])
+  }, [
+    filters.campaignId,
+    filters.contentType,
+    filters.creatorId,
+    filters.platform,
+    periodLabel,
+    t,
+  ])
 
   const report = useMemo(() => {
     if (data.status !== 'ready') return null
@@ -100,7 +121,8 @@ export function ReportsPage() {
       plannedPosts: data.plannedInRange,
       snapshotsByPost,
       thresholds,
-      labels: { period: range.label },
+      labels: { period: periodLabel },
+      copy: t.reports.insightCopy,
     }
     // Same deterministic rules exposed by InsightProvider (local-rules-v1).
     const insights = generateLocalRuleInsights(insightInput)
@@ -123,7 +145,13 @@ export function ReportsPage() {
           contents: t.analytics.rank.contents,
           name: t.analytics.rank.name,
           coverage: t.reports.coverage,
+          value: t.reports.value,
         },
+        titles: t.reports.titles,
+        cover: t.reports.cover,
+        publishing: t.reports.publishing,
+        actions: t.reports.actionsBody,
+        appendix: t.reports.appendix,
       },
     })
   }, [
@@ -133,6 +161,7 @@ export function ReportsPage() {
     data,
     filtersSummary,
     kind,
+    periodLabel,
     platformRows,
     range,
     snapshotsByPost,
