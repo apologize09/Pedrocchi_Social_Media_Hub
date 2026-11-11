@@ -394,14 +394,17 @@ export function ContentPlannerPage() {
         id: 'caption',
         header: t.planner.columns.caption,
         cell: ({ row }) => (
-          <EditableText
+          <CollapsibleCaption
             value={row.original.caption ?? ''}
+            expandLabel={t.planner.expand}
+            collapseLabel={t.planner.collapse}
+            editLabel={t.planner.editCaption}
             onCommit={(value) =>
               void persistPatch(row.original.id, { caption: value || undefined })
             }
           />
         ),
-        size: 220,
+        size: 260,
       },
       {
         accessorKey: 'campaignId',
@@ -834,7 +837,7 @@ function EditableText({
           setEditing(true)
         }}
       >
-        {value}
+        {value || '—'}
       </button>
     )
   }
@@ -859,6 +862,81 @@ function EditableText({
         }
       }}
     />
+  )
+}
+
+function CollapsibleCaption({
+  value,
+  onCommit,
+  expandLabel,
+  collapseLabel,
+  editLabel,
+}: {
+  value: string
+  onCommit: (value: string) => void
+  expandLabel: string
+  collapseLabel: string
+  editLabel: string
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(value)
+  const longEnough = value.trim().length > 48
+
+  if (editing) {
+    return (
+      <textarea
+        autoFocus
+        rows={3}
+        className="w-full max-w-[260px] rounded border border-brand bg-background px-1.5 py-1 text-xs leading-5"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          setEditing(false)
+          if (draft !== value) onCommit(draft)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            setDraft(value)
+            setEditing(false)
+          }
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="max-w-[260px]">
+      <p
+        className={cn(
+          'whitespace-pre-wrap break-words text-xs leading-5 text-foreground',
+          expanded ? '' : 'line-clamp-2',
+        )}
+      >
+        {value.trim() ? value : '—'}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {longEnough ? (
+          <button
+            type="button"
+            className="text-[11px] text-brand hover:underline"
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {expanded ? collapseLabel : expandLabel}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+          onClick={() => {
+            setDraft(value)
+            setEditing(true)
+          }}
+        >
+          {editLabel}
+        </button>
+      </div>
+    </div>
   )
 }
 

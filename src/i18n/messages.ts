@@ -219,6 +219,9 @@ export const messages = {
       },
       unassigned: '未分配',
       importExport: '导入 / 导出',
+      expand: '展开',
+      collapse: '收起',
+      editCaption: '编辑文案',
     },
     ie: {
       title: '导入 / 导出',
@@ -585,6 +588,9 @@ export const messages = {
       },
       unassigned: 'Unassigned',
       importExport: 'Import / Export',
+      expand: 'Expand',
+      collapse: 'Collapse',
+      editCaption: 'Edit caption',
     },
     ie: {
       title: 'Import / Export',
