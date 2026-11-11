@@ -27,6 +27,8 @@ export const messages = {
     english: 'English',
     phase0Title: 'Phase 0 占位页',
     phase0Body: '业务数据与持久化尚未接入。',
+    loadingWorkspace: '正在初始化本地工作区…',
+    bootstrapError: '本地工作区初始化失败',
     pages: {
       overview: {
         title: '总览',
@@ -56,8 +58,31 @@ export const messages = {
       settings: {
         title: '设置',
         description: '工作区默认项、时区、周起始、备份恢复与演示数据。',
-        hint: '持久化与备份设置将在 Phase 1 实现。',
+        hint: '演示数据加载将在后续阶段补充。',
       },
+    },
+    settings: {
+      workspaceSection: '本地工作区',
+      workspaceLabel: '工作区名称',
+      brandLabel: '品牌名称',
+      timezoneLabel: '时区（临时默认）',
+      weekStartLabel: '周起始（临时默认）',
+      monday: '周一',
+      sunday: '周日',
+      backupSection: 'JSON 备份 / 恢复',
+      backupWarning:
+        '数据保存在当前浏览器本地存储，换设备或清站点数据会丢失。请定期导出备份。',
+      exportBackup: '导出 JSON 备份',
+      chooseBackup: '选择备份文件',
+      previewTitle: '恢复预览',
+      confirmRestore: '确认替换并恢复',
+      cancelRestore: '取消',
+      restoreSuccess: '备份已恢复',
+      exportSuccess: '备份已下载',
+      invalidBackup: '备份文件无效',
+      schemaVersion: 'Schema 版本',
+      exportedAt: '导出时间',
+      counts: '记录数量',
     },
   },
   en: {
@@ -86,6 +111,8 @@ export const messages = {
     english: 'English',
     phase0Title: 'Phase 0 placeholder',
     phase0Body: 'No business data or persistence is wired yet.',
+    loadingWorkspace: 'Initializing local workspace…',
+    bootstrapError: 'Failed to initialize local workspace',
     pages: {
       overview: {
         title: 'Overview',
@@ -115,8 +142,31 @@ export const messages = {
       settings: {
         title: 'Settings',
         description: 'Workspace defaults, timezone, week start, backup/restore, and demo data.',
-        hint: 'Persistence and backup settings arrive with Phase 1.',
+        hint: 'Demo data loading will arrive in a later phase.',
       },
+    },
+    settings: {
+      workspaceSection: 'Local workspace',
+      workspaceLabel: 'Workspace name',
+      brandLabel: 'Brand name',
+      timezoneLabel: 'Timezone (provisional)',
+      weekStartLabel: 'Week start (provisional)',
+      monday: 'Monday',
+      sunday: 'Sunday',
+      backupSection: 'JSON backup / restore',
+      backupWarning:
+        'Data stays in this browser only. Clearing site data or switching devices will lose it. Export backups regularly.',
+      exportBackup: 'Export JSON backup',
+      chooseBackup: 'Choose backup file',
+      previewTitle: 'Restore preview',
+      confirmRestore: 'Confirm replace and restore',
+      cancelRestore: 'Cancel',
+      restoreSuccess: 'Backup restored',
+      exportSuccess: 'Backup downloaded',
+      invalidBackup: 'Invalid backup file',
+      schemaVersion: 'Schema version',
+      exportedAt: 'Exported at',
+      counts: 'Record counts',
     },
   },
 } as const

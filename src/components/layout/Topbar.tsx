@@ -6,10 +6,27 @@ import { cn } from '@/lib/utils'
 
 interface TopbarProps {
   onMenuClick: () => void
+  workspaceName?: string
+  brandName?: string
+  bootstrapStatus?: 'loading' | 'ready' | 'error'
 }
 
-export function Topbar({ onMenuClick }: TopbarProps) {
+export function Topbar({
+  onMenuClick,
+  workspaceName,
+  brandName,
+  bootstrapStatus = 'loading',
+}: TopbarProps) {
   const { locale, setLocale, t } = useLocale()
+
+  const title =
+    bootstrapStatus === 'ready' && workspaceName ? workspaceName : t.workspaceName
+  const subtitle =
+    bootstrapStatus === 'ready' && brandName
+      ? `${brandName} · ${t.workspaceHint}`
+      : bootstrapStatus === 'loading'
+        ? t.loadingWorkspace
+        : t.workspaceHint
 
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
@@ -24,8 +41,8 @@ export function Topbar({ onMenuClick }: TopbarProps) {
       </Button>
 
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-foreground">{t.workspaceName}</p>
-        <p className="truncate text-xs text-muted-foreground">{t.workspaceHint}</p>
+        <p className="truncate text-sm font-medium text-foreground">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
       </div>
 
       <div className="ml-auto flex items-center gap-2">

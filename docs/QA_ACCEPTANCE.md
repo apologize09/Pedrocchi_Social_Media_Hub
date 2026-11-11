@@ -115,5 +115,13 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] App shell with responsive sidebar/topbar.
 - [x] Placeholder routes for Overview, Content Planner, Analytics, Creators, Reports, Settings.
 - [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` scripts exist.
-- [ ] Phase 1+ persistence and product features (not in scope for Phase 0).
 - Note: `npm run test:e2e` is deferred to Phase 6.
+
+### Phase 1 — Domain and persistence
+- [x] Domain enums/entities and Zod schemas for Workspace, Brand, Post, MetricSnapshot, Creator, Campaign, Asset, Tag.
+- [x] Dexie IndexedDB with schema version 1 and repository ports/adapters.
+- [x] Local workspace + Pedrocchi brand bootstrap on first launch.
+- [x] JSON backup export and confirmed restore with schema validation/preview.
+- [x] UI does not import Dexie directly.
+- [ ] Content Planner CRUD UI (Phase 2).
+- Provisional defaults: timezone `UTC`, week start Monday (OQ-02/OQ-03).

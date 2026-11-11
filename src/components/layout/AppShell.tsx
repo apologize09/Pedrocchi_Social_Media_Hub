@@ -3,10 +3,14 @@ import { Outlet } from 'react-router-dom'
 
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
+import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
+import { useLocale } from '@/i18n/useLocale'
 import { cn } from '@/lib/utils'
 
 export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const bootstrap = useWorkspaceBootstrap()
+  const { t } = useLocale()
 
   return (
     <div className="min-h-screen bg-background text-foreground lg:flex">
@@ -22,8 +26,18 @@ export function AppShell() {
       <Sidebar open={sidebarOpen} onNavigate={() => setSidebarOpen(false)} />
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <Topbar onMenuClick={() => setSidebarOpen((open) => !open)} />
+        <Topbar
+          onMenuClick={() => setSidebarOpen((open) => !open)}
+          workspaceName={bootstrap.data?.workspace.name}
+          brandName={bootstrap.data?.brand.name}
+          bootstrapStatus={bootstrap.status}
+        />
         <main className="flex-1 px-4 py-6 sm:px-6">
+          {bootstrap.status === 'error' && (
+            <p className="mb-4 text-sm text-danger">
+              {t.bootstrapError}: {bootstrap.error}
+            </p>
+          )}
           <Outlet />
         </main>
       </div>
