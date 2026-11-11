@@ -45,8 +45,11 @@ export interface Post {
   assetIds: string[]
   assetLinks: string[]
   postUrl?: string
+  /** Primary target used by progress cell; kept in sync with targetMetrics[0]. */
   targetMetricKey?: MetricKey
   targetMetricValue?: number
+  /** Optional extra targets for the same post/platform. */
+  targetMetrics?: Array<{ metricKey: MetricKey; metricValue: number }>
   notes?: string
   createdAt: string
   updatedAt: string

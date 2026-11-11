@@ -1,4 +1,4 @@
-import type { ContentType, Platform, PostStatus } from '@/domain/enums'
+import type { ContentType, MetricKey, Platform, PostStatus } from '@/domain/enums'
 import type { Messages } from '@/i18n/messages'
 
 export function labelPlatform(t: Messages, platform: Platform): string {
@@ -11,6 +11,10 @@ export function labelStatus(t: Messages, status: PostStatus): string {
 
 export function labelContentType(t: Messages, contentType: ContentType): string {
   return t.enums.contentTypes[contentType]
+}
+
+export function labelMetric(t: Messages, metricKey: MetricKey): string {
+  return t.enums.metrics[metricKey]
 }
 
 export function labelEnumOption(

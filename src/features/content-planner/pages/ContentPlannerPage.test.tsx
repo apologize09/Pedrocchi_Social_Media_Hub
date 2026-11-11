@@ -29,8 +29,10 @@ describe('Content Planner interactions', () => {
     expect(await screen.findByRole('heading', { name: '内容规划' })).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: '新增内容' }))
 
-    expect(await screen.findByRole('dialog', { name: '内容详情' })).toBeInTheDocument()
-    expect(screen.getAllByText('未命名内容').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('dialog', { name: '新增内容' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('未命名内容')).toBeInTheDocument()
+    expect(screen.getByText('发布平台（可多选）')).toBeInTheDocument()
+    expect(screen.getByText('各平台目标指标')).toBeInTheDocument()
   })
 
   it('opens the import/export dialog from the planner', async () => {

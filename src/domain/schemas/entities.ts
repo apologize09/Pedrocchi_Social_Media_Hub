@@ -53,6 +53,14 @@ export const postSchema = z
     postUrl: httpUrlSchema.optional(),
     targetMetricKey: metricKeySchema.optional(),
     targetMetricValue: nonNegativeFiniteNumberSchema.optional(),
+    targetMetrics: z
+      .array(
+        z.object({
+          metricKey: metricKeySchema,
+          metricValue: nonNegativeFiniteNumberSchema,
+        }),
+      )
+      .optional(),
     notes: z.string().optional(),
     createdAt: isoDateTimeSchema,
     updatedAt: isoDateTimeSchema,

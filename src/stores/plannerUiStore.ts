@@ -32,30 +32,34 @@ interface PlannerUiState {
 
 const defaultVisibility: Record<string, boolean> = {
   select: true,
+  scheduledAt: true,
   title: true,
   platform: true,
   contentType: true,
   status: true,
-  scheduledAt: true,
   publishedAt: true,
   creatorId: true,
-  campaignId: true,
+  campaignId: false,
+  caption: true,
   targetProgress: true,
   actions: true,
+  updatedAt: false,
 }
 
 const defaultOrder = [
   'select',
+  'scheduledAt',
   'title',
   'platform',
   'contentType',
   'status',
-  'scheduledAt',
   'publishedAt',
   'creatorId',
-  'campaignId',
+  'caption',
   'targetProgress',
   'actions',
+  'campaignId',
+  'updatedAt',
 ]
 
 export const usePlannerUiStore = create<PlannerUiState>()(
@@ -84,7 +88,7 @@ export const usePlannerUiStore = create<PlannerUiState>()(
       setUndoPostIds: (undoPostIds) => set({ undoPostIds }),
     }),
     {
-      name: 'pedrocchi.planner-ui',
+      name: 'pedrocchi.planner-ui.v2',
       partialize: (state) => ({
         savedView: state.savedView,
         columnVisibility: state.columnVisibility,

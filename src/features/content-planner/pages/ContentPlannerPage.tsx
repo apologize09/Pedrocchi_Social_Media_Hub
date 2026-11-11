@@ -26,8 +26,12 @@ import {
 } from '@/domain/enums'
 import { latestMetricValue } from '@/domain/metrics/progress'
 import { ImportExportDialog } from '@/features/content-planner/components/ImportExportDialog'
-import { PostDetailDrawer } from '@/features/content-planner/components/PostDetailDrawer'
+import {
+  PostDetailDrawer,
+  type CreatePostPayload,
+} from '@/features/content-planner/components/PostDetailDrawer'
 import { TargetProgressCell } from '@/features/content-planner/components/TargetProgressCell'
+import { syncPrimaryTarget } from '@/features/content-planner/lib/targetSync'
 import {
   applySavedView,
   type SavedViewId,
@@ -54,11 +58,12 @@ function fromDatetimeLocal(value: string): string | undefined {
 }
 
 export function ContentPlannerPage() {
-  const { t, locale } = useLocale()
+  const { t } = useLocale()
   const data = useContentPlannerData()
   const ui = usePlannerUiStore()
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'updatedAt', desc: true }])
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'scheduledAt', desc: false }])
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
+  const [drawerMode, setDrawerMode] = useState<'closed' | 'create' | 'edit'>('closed')
   const [detailPostId, setDetailPostId] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
@@ -138,27 +143,47 @@ export function ContentPlannerPage() {
     }
   }
 
-  async function handleAddContent() {
+  function handleAddContent() {
+    setDetailPostId(null)
+    setDrawerMode('create')
+  }
+
+  async function handleCreateContent(payload: CreatePostPayload) {
     if (!data.workspaceId || !data.brandId) return
     ui.setSaveState('saving')
     try {
       const repos = getLocalRepositories()
-      const created = await repos.posts.create({
-        workspaceId: data.workspaceId,
-        brandId: data.brandId,
-        title: locale === 'zh' ? '未命名内容' : 'Untitled post',
-        platform: 'instagram',
-        contentType: 'reel',
-        status: 'draft',
-        hashtags: [],
-        assetIds: [],
-        assetLinks: [],
-      })
+      for (const platform of payload.platforms) {
+        const targets = payload.targetsByPlatform[platform] ?? []
+        const primary = syncPrimaryTarget(targets)
+        await repos.posts.create({
+          workspaceId: data.workspaceId,
+          brandId: data.brandId,
+          contentGroupId: payload.contentGroupId,
+          title: payload.title,
+          platform,
+          contentType: payload.contentType,
+          status: payload.status,
+          scheduledAt: payload.scheduledAt,
+          publishedAt: payload.publishedAt,
+          caption: payload.caption,
+          hashtags: payload.hashtags,
+          assetIds: [],
+          assetLinks: [],
+          postUrl: payload.postUrl,
+          notes: payload.notes,
+          creatorId: payload.creatorId,
+          campaignId: payload.campaignId,
+          ...primary,
+        })
+      }
       ui.setSaveState('saved')
       await data.refresh()
-      setDetailPostId(created.id)
+      setDrawerMode('closed')
+      setDetailPostId(null)
     } catch (error) {
       ui.setSaveState('error', error instanceof Error ? error.message : t.planner.save.error)
+      throw error
     }
   }
 
@@ -238,6 +263,24 @@ export function ContentPlannerPage() {
         enableSorting: false,
       },
       {
+        accessorKey: 'scheduledAt',
+        id: 'scheduledAt',
+        header: t.planner.columns.scheduledAt,
+        cell: ({ row }) => (
+          <input
+            type="datetime-local"
+            className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
+            value={toDatetimeLocal(row.original.scheduledAt)}
+            onChange={(event) =>
+              void persistPatch(row.original.id, {
+                scheduledAt: fromDatetimeLocal(event.target.value),
+              })
+            }
+          />
+        ),
+        size: 170,
+      },
+      {
         accessorKey: 'title',
         id: 'title',
         header: t.planner.columns.title,
@@ -247,7 +290,7 @@ export function ContentPlannerPage() {
             onCommit={(value) => void persistPatch(row.original.id, { title: value || row.original.title })}
           />
         ),
-        size: 220,
+        size: 200,
       },
       {
         accessorKey: 'platform',
@@ -315,24 +358,6 @@ export function ContentPlannerPage() {
         size: 120,
       },
       {
-        accessorKey: 'scheduledAt',
-        id: 'scheduledAt',
-        header: t.planner.columns.scheduledAt,
-        cell: ({ row }) => (
-          <input
-            type="datetime-local"
-            className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={toDatetimeLocal(row.original.scheduledAt)}
-            onChange={(event) =>
-              void persistPatch(row.original.id, {
-                scheduledAt: fromDatetimeLocal(event.target.value),
-              })
-            }
-          />
-        ),
-        size: 170,
-      },
-      {
         accessorKey: 'publishedAt',
         id: 'publishedAt',
         header: t.planner.columns.publishedAt,
@@ -363,6 +388,20 @@ export function ContentPlannerPage() {
           />
         ),
         size: 140,
+      },
+      {
+        accessorKey: 'caption',
+        id: 'caption',
+        header: t.planner.columns.caption,
+        cell: ({ row }) => (
+          <EditableText
+            value={row.original.caption ?? ''}
+            onCommit={(value) =>
+              void persistPatch(row.original.id, { caption: value || undefined })
+            }
+          />
+        ),
+        size: 220,
       },
       {
         accessorKey: 'campaignId',
@@ -402,7 +441,10 @@ export function ContentPlannerPage() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => setDetailPostId(row.original.id)}
+              onClick={() => {
+                setDetailPostId(row.original.id)
+                setDrawerMode('edit')
+              }}
             >
               {t.planner.actions.open}
             </Button>
@@ -506,7 +548,7 @@ export function ContentPlannerPage() {
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             {t.planner.importExport}
           </Button>
-          <Button onClick={() => void handleAddContent()}>{t.planner.addContent}</Button>
+          <Button onClick={handleAddContent}>{t.planner.addContent}</Button>
         </div>
       </header>
 
@@ -689,11 +731,19 @@ export function ContentPlannerPage() {
       </div>
 
       <PostDetailDrawer
-        open={Boolean(detailPost)}
+        mode={drawerMode === 'create' ? 'create' : 'edit'}
+        open={drawerMode !== 'closed'}
         post={detailPost}
-        onClose={() => setDetailPostId(null)}
+        creators={creators}
+        campaigns={campaigns}
+        onClose={() => {
+          setDrawerMode('closed')
+          setDetailPostId(null)
+        }}
+        onCreate={handleCreateContent}
         onSave={async (postId, patch) => {
           await persistPatch(postId, patch)
+          setDrawerMode('closed')
           setDetailPostId(null)
         }}
       />
