@@ -69,9 +69,10 @@ export interface MetricSnapshotRepository {
 }
 
 export interface CreatorRepository {
-  listByBrand(brandId: string): Promise<Creator[]>
+  listByBrand(brandId: string, options?: { includeDeleted?: boolean }): Promise<Creator[]>
   getById(id: string): Promise<Creator | null>
   upsert(creator: Creator): Promise<Creator>
+  softDelete(id: string): Promise<void>
   clear(): Promise<void>
 }
 

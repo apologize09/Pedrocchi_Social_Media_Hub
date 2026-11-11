@@ -1,7 +1,9 @@
 import { useState } from 'react'
 
 import { getLocalRepositories } from '@/app/services'
+import { deleteCreator } from '@/application/creators/deleteCreator'
 import { Button } from '@/components/ui/button'
+import type { Creator } from '@/domain/entities'
 import { createId, nowIso } from '@/domain/ids'
 import { AnalyticsFilterBar } from '@/features/analytics/components/AnalyticsFilterBar'
 import { formatMetric, formatPercent } from '@/features/analytics/components/format'
@@ -13,32 +15,80 @@ export function CreatorsPage() {
   const data = useAnalyticsWorkspaceData()
   const [name, setName] = useState('')
   const [roleLabel, setRoleLabel] = useState('')
+  const [editing, setEditing] = useState<Creator | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleCreate() {
+  function resetForm() {
+    setName('')
+    setRoleLabel('')
+    setEditing(null)
+  }
+
+  function startEdit(creator: Creator) {
+    setEditing(creator)
+    setName(creator.name)
+    setRoleLabel(creator.roleLabel ?? '')
+    setMessage(null)
+    setError(null)
+  }
+
+  async function handleSubmit() {
     if (!data.workspaceId || !data.brandId || !name.trim()) return
     setBusy(true)
     setError(null)
     setMessage(null)
     try {
       const now = nowIso()
-      await getLocalRepositories().creators.upsert({
-        id: createId(),
-        workspaceId: data.workspaceId,
-        brandId: data.brandId,
-        name: name.trim(),
-        roleLabel: roleLabel.trim() || undefined,
-        createdAt: now,
-        updatedAt: now,
-      })
-      setName('')
-      setRoleLabel('')
-      setMessage(t.creators.created)
+      if (editing) {
+        await getLocalRepositories().creators.upsert({
+          ...editing,
+          name: name.trim(),
+          roleLabel: roleLabel.trim() || undefined,
+          updatedAt: now,
+          deletedAt: undefined,
+        })
+        setMessage(t.creators.updated)
+      } else {
+        await getLocalRepositories().creators.upsert({
+          id: createId(),
+          workspaceId: data.workspaceId,
+          brandId: data.brandId,
+          name: name.trim(),
+          roleLabel: roleLabel.trim() || undefined,
+          createdAt: now,
+          updatedAt: now,
+        })
+        setMessage(t.creators.created)
+      }
+      resetForm()
       await data.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.creators.createFailed)
+      setError(
+        err instanceof Error
+          ? err.message
+          : editing
+            ? t.creators.updateFailed
+            : t.creators.createFailed,
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDelete(creator: Creator) {
+    if (!window.confirm(t.creators.confirmDelete)) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      await deleteCreator(getLocalRepositories(), creator.id)
+      if (editing?.id === creator.id) resetForm()
+      setMessage(t.creators.deleted)
+      await data.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.creators.deleteFailed)
     } finally {
       setBusy(false)
     }
@@ -67,7 +117,9 @@ export function CreatorsPage() {
       />
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.addTitle}</h3>
+        <h3 className="text-sm font-semibold text-foreground">
+          {editing ? t.creators.editTitle : t.creators.addTitle}
+        </h3>
         <div className="mt-3 flex flex-wrap gap-2">
           <input
             className="min-w-[180px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
@@ -81,9 +133,14 @@ export function CreatorsPage() {
             value={roleLabel}
             onChange={(event) => setRoleLabel(event.target.value)}
           />
-          <Button disabled={busy || !name.trim()} onClick={() => void handleCreate()}>
-            {t.creators.add}
+          <Button disabled={busy || !name.trim()} onClick={() => void handleSubmit()}>
+            {editing ? t.creators.save : t.creators.add}
           </Button>
+          {editing ? (
+            <Button variant="secondary" disabled={busy} onClick={resetForm}>
+              {t.creators.cancel}
+            </Button>
+          ) : null}
         </div>
         {message && <p className="mt-2 text-sm text-success">{message}</p>}
         {error && <p className="mt-2 text-sm text-danger">{error}</p>}
@@ -98,12 +155,13 @@ export function CreatorsPage() {
                 <th className="px-2 py-2">{t.creators.columns.name}</th>
                 <th className="px-2 py-2">{t.creators.columns.role}</th>
                 <th className="px-2 py-2">{t.creators.columns.updated}</th>
+                <th className="px-2 py-2">{t.creators.columns.actions}</th>
               </tr>
             </thead>
             <tbody>
               {data.creators.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-2 py-4 text-muted-foreground">
+                  <td colSpan={4} className="px-2 py-4 text-muted-foreground">
                     {t.creators.emptyDirectory}
                   </td>
                 </tr>
@@ -116,6 +174,27 @@ export function CreatorsPage() {
                     </td>
                     <td className="px-2 py-2 tabular-nums text-muted-foreground">
                       {new Date(creator.updatedAt).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en')}
+                    </td>
+                    <td className="px-2 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => startEdit(creator)}
+                        >
+                          {t.creators.edit}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger hover:bg-danger/10"
+                          disabled={busy}
+                          onClick={() => void handleDelete(creator)}
+                        >
+                          {t.creators.delete}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))

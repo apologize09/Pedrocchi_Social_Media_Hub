@@ -7,6 +7,7 @@ import type {
   TagRepository,
   WorkspaceRepository,
 } from '@/application/ports'
+import { nowIso } from '@/domain/ids'
 import {
   assetSchema,
   brandSchema,
@@ -80,8 +81,10 @@ export function createDexieMetricSnapshotRepository(
 
 export function createDexieCreatorRepository(db: PedrocchiDatabase): CreatorRepository {
   return {
-    async listByBrand(brandId) {
-      return db.creators.where('brandId').equals(brandId).toArray()
+    async listByBrand(brandId, options) {
+      const items = await db.creators.where('brandId').equals(brandId).toArray()
+      if (options?.includeDeleted) return items
+      return items.filter((creator) => !creator.deletedAt)
     },
     async getById(id) {
       return (await db.creators.get(id)) ?? null
@@ -90,6 +93,16 @@ export function createDexieCreatorRepository(db: PedrocchiDatabase): CreatorRepo
       const parsed = creatorSchema.parse(creator)
       await db.creators.put(parsed)
       return parsed
+    },
+    async softDelete(id) {
+      const existing = await db.creators.get(id)
+      if (!existing || existing.deletedAt) return
+      const deletedAt = nowIso()
+      await db.creators.put({
+        ...existing,
+        deletedAt,
+        updatedAt: deletedAt,
+      })
     },
     async clear() {
       await db.creators.clear()
