@@ -31,7 +31,7 @@ export function Topbar({
         : t.workspaceHint
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur print:hidden supports-[backdrop-filter]:bg-surface/80">
       <Button
         variant="ghost"
         size="icon"

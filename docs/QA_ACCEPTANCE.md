@@ -145,3 +145,11 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Creators directory + ranking with minimum sample-size control; Unassigned retained.
 - [x] Settings can load `[demo]`-tagged sample data for Overview/Analytics preview.
 - [x] Content-group aware analytics: content-unit counts, multi-platform top content, multi-target achievement, grouped upcoming/attention.
+
+### Phase 5 — Insights & reports
+- [x] `InsightProvider` contract with deterministic local-rules provider (no model API keys in browser).
+- [x] Rule insights cite evidence, period, sample size, confidence, and caveats.
+- [x] Visible adjustable thresholds for cadence / high performer / low engagement / target / coverage / sample size.
+- [x] Weekly / monthly / custom report composition with 10 sections matching filters.
+- [x] On-screen report preview before export.
+- [x] PDF export via browser print (A4 landscape print CSS); export matches current filters.
