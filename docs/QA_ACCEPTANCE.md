@@ -106,3 +106,14 @@ No critical failure may be waived silently. Record any approved exception.
 - [ ] PDF has period and generated time.
 - [ ] PDF includes metric definitions and caveats.
 - [ ] Report matches active filters.
+
+## 8. Phase status
+
+### Phase 0 — Foundation
+- [x] Vite + React + TypeScript app boots.
+- [x] Tailwind tokens and shadcn-style UI foundation present.
+- [x] App shell with responsive sidebar/topbar.
+- [x] Placeholder routes for Overview, Content Planner, Analytics, Creators, Reports, Settings.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` scripts exist.
+- [ ] Phase 1+ persistence and product features (not in scope for Phase 0).
+- Note: `npm run test:e2e` is deferred to Phase 6.

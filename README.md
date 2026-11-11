@@ -72,14 +72,14 @@ Use current stable compatible releases and commit the lockfile. Do not use float
 
 ## 5. Quick start
 
-The repository may initially contain planning documents only. When initializing the application:
+Phase 0 foundation is in place (app shell, routing, design tokens, tooling). Later phases add persistence and product features.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Expected quality scripts:
+Quality scripts:
 
 ```bash
 npm run lint
@@ -88,7 +88,12 @@ npm run test
 npm run build
 ```
 
-If scripts do not yet exist, add them in Phase 0 and document any naming differences.
+Optional formatting:
+
+```bash
+npm run format
+npm run format:check
+```
 
 ## 6. Documentation map
 
