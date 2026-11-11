@@ -1,0 +1,27 @@
+# Package contents
+
+- README.md
+- PLANNING.md
+- docs/
+  - PRODUCT_SPEC.md
+  - ARCHITECTURE.md
+  - DATA_MODEL.md
+  - ANALYTICS_METRICS.md
+  - IMPORT_EXPORT.md
+  - AI_INSIGHTS_REPORTS.md
+  - UX_DESIGN_SYSTEM.md
+  - ROADMAP.md
+  - QA_ACCEPTANCE.md
+  - OPEN_QUESTIONS.md
+  - ADR/0001-local-first-v1.md
+  - ADR/0002-metric-snapshots.md
+  - ADR/0003-modular-monolith-v2.md
+- .cursor/rules/
+  - 00-project.mdc
+  - 10-architecture.mdc
+  - 20-data-integrity.mdc
+  - 30-ui-ux.mdc
+  - 40-testing.mdc
+- prompts/
+  - 00_REPOSITORY_AUDIT.md
+  - 01_PHASE_0_FOUNDATION.md ... 07_PHASE_6_QA_RELEASE.md

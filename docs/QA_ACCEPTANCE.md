@@ -1,0 +1,108 @@
+# QA Strategy and Release Acceptance
+
+## 1. Quality gates
+
+Required commands (adapt only if repository scripts differ):
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test`
+- `npm run build`
+- `npm run test:e2e`
+
+No critical failure may be waived silently. Record any approved exception.
+
+## 2. Unit tests
+
+### Domain and metrics
+- Null vs zero behavior.
+- Engagement calculation and coverage.
+- Weighted engagement rate.
+- Target progress: missing target, missing actual, zero target, >100%.
+- Previous period zero behavior.
+- Week boundaries and timezone boundaries.
+- Cross-platform metric separation.
+
+### Data
+- Zod schema parsing.
+- Post duplicate behavior.
+- Soft delete/restore.
+- Snapshot latest-value selection.
+- Database migration compatibility.
+
+### Import/export
+- CSV quoting and newline handling.
+- XLSX sheet selection.
+- Date normalization.
+- Platform/status mapping.
+- Duplicate matching.
+- Invalid row reporting.
+- JSON backup schema validation.
+
+## 3. Component tests
+
+- Inline editor save/cancel/validation.
+- Table filters/sorting/column visibility.
+- Bulk action confirmation.
+- Import wizard progression and blocking errors.
+- Empty/loading/error states.
+- Dashboard filter consistency.
+- Report preview.
+
+## 4. E2E critical paths
+
+1. Create a post and refresh; verify persistence.
+2. Edit a post inline and verify saved state.
+3. Filter by platform/status/date.
+4. Duplicate a published post; verify published fields are cleared.
+5. Soft-delete and undo.
+6. Import valid and invalid CSV/XLSX.
+7. Export filtered content.
+8. Add metric snapshots and verify KPI values.
+9. Generate weekly insight and PDF.
+10. Export JSON, reset test data, restore backup.
+
+## 5. Performance checks
+
+- Planner remains responsive with 1,000 posts.
+- Import of 5,000 rows does not freeze the main thread.
+- Analytics aggregation avoids unnecessary repeated full scans.
+- Large charts are sampled/aggregated appropriately.
+- Avoid unnecessary re-renders in editable table cells.
+
+## 6. Accessibility checks
+
+- Keyboard navigation through primary workflows.
+- Visible focus.
+- Dialog focus trap/return.
+- Screen-reader labels for icon-only actions.
+- Color contrast.
+- Reduced-motion behavior.
+- Chart text alternatives.
+
+## 7. Release checklist
+
+### Product
+- [ ] All P0 requirements complete.
+- [ ] Empty state and demo data are distinct.
+- [ ] No login or backend dependency required.
+- [ ] Data backup warning is visible.
+
+### Data correctness
+- [ ] Views/Reach/Impressions separate.
+- [ ] Null semantics respected.
+- [ ] Metric formulas tested.
+- [ ] Timezone and week start documented.
+- [ ] Import does not silently overwrite.
+
+### Engineering
+- [ ] Lint passes.
+- [ ] Typecheck passes.
+- [ ] Unit/component tests pass.
+- [ ] E2E passes.
+- [ ] Production build passes.
+- [ ] No API secrets in frontend bundle.
+
+### Reporting
+- [ ] PDF has period and generated time.
+- [ ] PDF includes metric definitions and caveats.
+- [ ] Report matches active filters.
