@@ -1,11 +1,11 @@
 import { PagePlaceholder } from '@/components/feedback/PagePlaceholder'
+import { useLocale } from '@/i18n/useLocale'
 
 export function SettingsPage() {
+  const { t } = useLocale()
+  const page = t.pages.settings
+
   return (
-    <PagePlaceholder
-      title="Settings"
-      description="Workspace defaults, timezone, week start, backup/restore, and demo data."
-      phaseHint="Persistence and backup settings arrive with Phase 1."
-    />
+    <PagePlaceholder title={page.title} description={page.description} phaseHint={page.hint} />
   )
 }

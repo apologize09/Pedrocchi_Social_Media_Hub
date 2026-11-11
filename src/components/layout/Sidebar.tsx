@@ -8,15 +8,16 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
+import { useLocale } from '@/i18n/useLocale'
 import { cn } from '@/lib/utils'
 
 const navItems = [
-  { to: '/overview', label: 'Overview', icon: LayoutDashboard },
-  { to: '/content-planner', label: 'Content Planner', icon: CalendarRange },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/creators', label: 'Creators', icon: Users },
-  { to: '/reports', label: 'Reports', icon: FileText },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/overview', key: 'overview', icon: LayoutDashboard },
+  { to: '/content-planner', key: 'contentPlanner', icon: CalendarRange },
+  { to: '/analytics', key: 'analytics', icon: BarChart3 },
+  { to: '/creators', key: 'creators', icon: Users },
+  { to: '/reports', key: 'reports', icon: FileText },
+  { to: '/settings', key: 'settings', icon: Settings },
 ] as const
 
 interface SidebarProps {
@@ -25,23 +26,25 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onNavigate }: SidebarProps) {
+  const { t } = useLocale()
+
   return (
     <aside
       className={cn(
         'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-200 lg:static lg:translate-x-0',
         open ? 'translate-x-0' : '-translate-x-full',
       )}
-      aria-label="Primary"
+      aria-label={t.primaryAria}
     >
       <div className="border-b border-border px-5 py-4">
         <p className="text-xs font-medium tracking-[0.08em] text-muted-foreground uppercase">
-          Pedrocchi
+          {t.brandName}
         </p>
-        <h1 className="mt-1 text-lg font-semibold text-foreground">Social Media Hub</h1>
+        <h1 className="mt-1 text-lg font-semibold text-foreground">{t.appName}</h1>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1 p-3" aria-label="Main">
-        {navItems.map(({ to, label, icon: Icon }) => (
+      <nav className="flex flex-1 flex-col gap-1 p-3" aria-label={t.navAria}>
+        {navItems.map(({ to, key, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -54,13 +57,13 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
             }
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {label}
+            {t.nav[key]}
           </NavLink>
         ))}
       </nav>
 
       <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-        Local workspace · backup recommended
+        {t.sidebarFooter}
       </div>
     </aside>
   )

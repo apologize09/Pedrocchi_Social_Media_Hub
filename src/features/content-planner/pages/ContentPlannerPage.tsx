@@ -1,11 +1,11 @@
 import { PagePlaceholder } from '@/components/feedback/PagePlaceholder'
+import { useLocale } from '@/i18n/useLocale'
 
 export function ContentPlannerPage() {
+  const { t } = useLocale()
+  const page = t.pages.contentPlanner
+
   return (
-    <PagePlaceholder
-      title="Content Planner"
-      description="Spreadsheet-style planning, filters, and bulk actions for social posts."
-      phaseHint="Planner CRUD and table interactions arrive in Phase 2."
-    />
+    <PagePlaceholder title={page.title} description={page.description} phaseHint={page.hint} />
   )
 }

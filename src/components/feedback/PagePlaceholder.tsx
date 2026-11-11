@@ -1,3 +1,5 @@
+import { useLocale } from '@/i18n/useLocale'
+
 interface PagePlaceholderProps {
   title: string
   description: string
@@ -5,6 +7,8 @@ interface PagePlaceholderProps {
 }
 
 export function PagePlaceholder({ title, description, phaseHint }: PagePlaceholderProps) {
+  const { t } = useLocale()
+
   return (
     <section className="mx-auto max-w-4xl">
       <header className="mb-6">
@@ -13,9 +17,9 @@ export function PagePlaceholder({ title, description, phaseHint }: PagePlacehold
       </header>
 
       <div className="rounded-[var(--radius)] border border-dashed border-border bg-surface px-5 py-8">
-        <p className="text-sm font-medium text-foreground">Phase 0 placeholder</p>
+        <p className="text-sm font-medium text-foreground">{t.phase0Title}</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          No business data or persistence is wired yet. {phaseHint}
+          {t.phase0Body} {phaseHint}
         </p>
       </div>
     </section>

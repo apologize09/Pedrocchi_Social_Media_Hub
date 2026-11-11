@@ -1,11 +1,11 @@
 import { PagePlaceholder } from '@/components/feedback/PagePlaceholder'
+import { useLocale } from '@/i18n/useLocale'
 
 export function OverviewPage() {
+  const { t } = useLocale()
+  const page = t.pages.overview
+
   return (
-    <PagePlaceholder
-      title="Overview"
-      description="KPI cards, trends, and schedule attention views will live here."
-      phaseHint="Dashboard metrics arrive in Phase 4."
-    />
+    <PagePlaceholder title={page.title} description={page.description} phaseHint={page.hint} />
   )
 }
