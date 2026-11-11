@@ -1,0 +1,14 @@
+---
+description: Pedrocchi Social Media Hub project mission and non-negotiable constraints
+alwaysApply: true
+---
+
+# Project rules
+
+- Product: Pedrocchi Social Media Hub — local-first content planning and analytics for YouTube, Instagram, Facebook, and TikTok.
+- V1 has no login and no server dependency for core CRUD.
+- Deliver one phase at a time. Do not build the entire product in one pass.
+- Read `README.md`, `PLANNING.md`, and relevant `docs/` before coding.
+- Do not invent brand identity, timezone, primary target metric, creator definition, paid-media scope, or report audience. Use provisional defaults and label them.
+- Never claim platform API sync or publishing exists until implemented and verified.
+- Prefer the smallest coherent change that passes the phase exit gate.

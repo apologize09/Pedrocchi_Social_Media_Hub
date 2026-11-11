@@ -1,0 +1,16 @@
+---
+description: Data model, metrics, and import safety rules
+alwaysApply: true
+---
+
+# Data integrity rules
+
+- Every business record carries `workspaceId` and `brandId`.
+- Content records and `MetricSnapshot` records remain separate.
+- `scheduledAt` and `publishedAt` are separate fields.
+- Views, Reach, and Impressions remain distinct metrics.
+- Missing metrics are `null`, never silently converted to zero.
+- Demo or synthetic data must be visibly marked.
+- Imports must be mapped, validated, and previewed before writes.
+- Destructive operations should be reversible where practical (soft delete + undo).
+- Validate at boundaries with Zod; do not trust raw CSV/XLSX/JSON input.

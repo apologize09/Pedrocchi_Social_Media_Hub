@@ -1,0 +1,14 @@
+---
+description: Layering, stack, and adapter boundaries
+alwaysApply: true
+---
+
+# Architecture rules
+
+- Layers: Presentation → Application → Domain → Infrastructure.
+- UI/components must not import Dexie or access IndexedDB/browser storage directly.
+- IndexedDB is accessed only through infrastructure repository adapters behind ports.
+- Keep metric calculations and domain rules as pure, testable functions outside JSX.
+- V1 stack baseline: React + TypeScript + Vite, Tailwind + shadcn/ui, TanStack Table, Recharts, Zustand, Dexie, Zod, React Hook Form, Papa Parse, SheetJS, date-fns, Vitest/RTL/Playwright.
+- Do not change the stack or introduce microservices without explaining the reason and requesting approval.
+- When a backend is needed later, prefer a modular monolith over premature microservices.

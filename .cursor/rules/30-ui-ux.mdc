@@ -1,0 +1,17 @@
+---
+description: UI, interaction, and visual system constraints
+globs: src/**/*.{ts,tsx,css}
+alwaysApply: false
+---
+
+# UI/UX rules
+
+- Direction: premium European SaaS, editorial minimalism, restrained visualization.
+- Desktop-first responsive SaaS shell with sidebar + topbar.
+- Prefer calm neutral surfaces, subtle borders, and clear hierarchy over neon, glassmorphism, or heavy shadows.
+- One clear primary action per page.
+- Inline editing must show Saving / Saved / Error states.
+- Confirm destructive bulk actions; provide undo for soft delete.
+- Empty, loading, and error states must be explicit and layout-preserving.
+- Use design tokens / CSS variables so brand colors can be replaced centrally.
+- English-first UI with localization readiness; do not hardcode unconfirmed Pedrocchi brand assets.
