@@ -121,9 +121,9 @@ function draftFromPost(post: Post): PostFormDraft {
   }
 }
 
-function emptyDraft(locale: 'zh' | 'en'): PostFormDraft {
+function emptyDraft(): PostFormDraft {
   return {
-    title: locale === 'zh' ? '未命名内容' : 'Untitled post',
+    title: '',
     platforms: ['instagram'],
     contentType: 'reel',
     status: 'draft',
@@ -180,14 +180,15 @@ function PostDetailDrawerForm({
   onCreate: (payload: CreatePostPayload) => Promise<void>
   onSave: (postId: string, patch: Partial<Post>) => Promise<void>
 }) {
-  const { t, locale } = useLocale()
+  const { t } = useLocale()
   const [draft, setDraft] = useState<PostFormDraft>(() =>
-    mode === 'edit' && post ? draftFromPost(post) : emptyDraft(locale),
+    mode === 'edit' && post ? draftFromPost(post) : emptyDraft(),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const activePlatforms = useMemo(() => draft.platforms, [draft.platforms])
+  const canSubmit = draft.title.trim().length > 0 && draft.platforms.length > 0
 
   function togglePlatform(platform: Platform) {
     setDraft((prev) => {
@@ -326,6 +327,7 @@ function PostDetailDrawerForm({
             <input
               className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
               value={draft.title}
+              placeholder={t.planner.drawer.titlePlaceholder}
               onChange={(event) => setDraft((prev) => ({ ...prev, title: event.target.value }))}
             />
           </label>
@@ -588,10 +590,16 @@ function PostDetailDrawerForm({
         </div>
 
         <div className="flex gap-2 border-t border-border px-5 py-4">
-          <Button disabled={busy} onClick={() => void handleSubmit()}>
+          <Button disabled={busy || !canSubmit} onClick={() => void handleSubmit()}>
             {mode === 'create' ? t.planner.drawer.create : t.planner.drawer.save}
           </Button>
-          <Button variant="ghost" onClick={onClose}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              // Closing create mode discards the draft and never writes posts.
+              onClose()
+            }}
+          >
             {t.planner.drawer.close}
           </Button>
         </div>
