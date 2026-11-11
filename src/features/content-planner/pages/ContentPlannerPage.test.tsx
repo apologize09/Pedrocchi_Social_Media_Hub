@@ -32,4 +32,22 @@ describe('Content Planner interactions', () => {
     expect(await screen.findByRole('dialog', { name: '内容详情' })).toBeInTheDocument()
     expect(screen.getAllByText('未命名内容').length).toBeGreaterThan(0)
   })
+
+  it('opens the import/export dialog from the planner', async () => {
+    const user = userEvent.setup()
+    await bootstrapLocalWorkspace(getLocalRepositories())
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/content-planner']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: '导入 / 导出' }))
+    expect(await screen.findByRole('dialog', { name: '导入 / 导出' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '导出 CSV' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '导出 XLSX' })).toBeInTheDocument()
+  })
 })

@@ -25,6 +25,7 @@ import {
   type PostStatus,
 } from '@/domain/enums'
 import { latestMetricValue } from '@/domain/metrics/progress'
+import { ImportExportDialog } from '@/features/content-planner/components/ImportExportDialog'
 import { PostDetailDrawer } from '@/features/content-planner/components/PostDetailDrawer'
 import { TargetProgressCell } from '@/features/content-planner/components/TargetProgressCell'
 import {
@@ -58,6 +59,7 @@ export function ContentPlannerPage() {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'updatedAt', desc: true }])
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [detailPostId, setDetailPostId] = useState<string | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
 
   const { creators, campaigns, snapshots, posts, weekStartDay } = data
   const creatorMap = useMemo(
@@ -500,6 +502,9 @@ export function ContentPlannerPage() {
               {t.planner.actions.undo}
             </Button>
           ) : null}
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            {t.planner.importExport}
+          </Button>
           <Button onClick={() => void handleAddContent()}>{t.planner.addContent}</Button>
         </div>
       </header>
@@ -683,7 +688,23 @@ export function ContentPlannerPage() {
         }}
       />
 
-      </section>
+      {data.workspaceId && data.brandId ? (
+        <ImportExportDialog
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          workspaceId={data.workspaceId}
+          brandId={data.brandId}
+          exportPosts={filteredPosts}
+          existingPosts={posts}
+          creators={creators}
+          campaigns={campaigns}
+          snapshots={snapshots}
+          onImported={async () => {
+            await data.refresh()
+          }}
+        />
+      ) : null}
+    </section>
   )
 }
 

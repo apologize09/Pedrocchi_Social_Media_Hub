@@ -129,4 +129,10 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] TanStack Table planner with inline edit, filters, sorting, saved views.
 - [x] Column visibility/resize, row selection, bulk status/delete.
 - [x] Soft delete with undo, duplication, weekly summary, target progress, detail drawer.
-- [ ] CSV/XLSX import-export (Phase 3).
+
+### Phase 3 — CSV/XLSX import-export
+- [x] CSV/XLSX parse with size/row limits, sheet selection, and column auto-mapping.
+- [x] Normalize/validate rows; empty numeric cells stay null; Views/Reach/Impressions stay distinct.
+- [x] Duplicate detection with create/update/skip strategies and confirmed commit only.
+- [x] Rejected-row CSV download and current-view CSV/XLSX export.
+- [x] Import/Export dialog wired into Content Planner; UI does not import Dexie.
