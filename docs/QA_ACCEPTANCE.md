@@ -83,7 +83,7 @@ No critical failure may be waived silently. Record any approved exception.
 
 ### Product
 - [ ] All P0 requirements complete.
-- [ ] Empty state and demo data are distinct.
+- [x] Empty state and demo data are distinct (`[demo]` marker + Settings loader).
 - [ ] No login or backend dependency required.
 - [ ] Data backup warning is visible.
 
@@ -143,3 +143,4 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Overview KPI cards, trend, platform/content-type breakdown, top posts, upcoming, needs attention.
 - [x] Analytics dimensions, engagement breakdown, campaign table, posting frequency, creator ranking.
 - [x] Creators directory + ranking with minimum sample-size control; Unassigned retained.
+- [x] Settings can load `[demo]`-tagged sample data for Overview/Analytics preview.

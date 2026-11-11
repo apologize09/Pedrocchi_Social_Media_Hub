@@ -7,6 +7,7 @@ import {
   validateBackupPayload,
   type BackupPreview,
 } from '@/application/backup/workspaceBackup'
+import { seedDemoData } from '@/application/demo/seedDemoData'
 import type { WorkspaceBackup } from '@/domain/schemas/entities'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
@@ -81,6 +82,35 @@ export function SettingsPage() {
     }
   }
 
+  async function handleLoadDemo() {
+    if (!bootstrap.data) return
+    if (!window.confirm(t.settings.confirmLoadDemo)) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const result = await seedDemoData(getLocalRepositories(), {
+        workspaceId: bootstrap.data.workspace.id,
+        brandId: bootstrap.data.brand.id,
+        confirmed: true,
+      })
+      if (result.skipped) {
+        setMessage(`${t.settings.demoSkipped}${result.reason ? `: ${result.reason}` : ''}`)
+        return
+      }
+      setMessage(
+        `${t.settings.demoLoaded}: +${result.posts} posts / ${result.metricSnapshots} metrics / ${result.creators} creators`,
+      )
+      window.setTimeout(() => {
+        window.location.reload()
+      }, 600)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.settings.demoFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="mx-auto max-w-3xl space-y-8">
       <header>
@@ -128,6 +158,20 @@ export function SettingsPage() {
             </div>
           </dl>
         )}
+      </div>
+
+      <div className="rounded-[var(--radius)] border border-border bg-surface p-5">
+        <h3 className="text-sm font-semibold text-foreground">{t.settings.demoSection}</h3>
+        <p className="mt-2 text-sm text-muted-foreground">{t.settings.demoWarning}</p>
+        <div className="mt-4">
+          <Button
+            variant="outline"
+            disabled={busy || bootstrap.status !== 'ready'}
+            onClick={() => void handleLoadDemo()}
+          >
+            {t.settings.loadDemo}
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-[var(--radius)] border border-border bg-surface p-5">

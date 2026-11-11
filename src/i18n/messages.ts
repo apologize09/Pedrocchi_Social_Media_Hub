@@ -58,7 +58,7 @@ export const messages = {
       settings: {
         title: '设置',
         description: '工作区默认项、时区、周起始、备份恢复与演示数据。',
-        hint: '演示数据加载将在后续阶段补充。',
+        hint: '可加载带 [demo] 标记的示例数据，便于查看总览与分析。',
       },
     },
     settings: {
@@ -83,6 +83,14 @@ export const messages = {
       schemaVersion: 'Schema 版本',
       exportedAt: '导出时间',
       counts: '记录数量',
+      demoSection: '演示数据',
+      demoWarning:
+        '将写入带 [demo] 标记的创作者、活动、帖子与指标，仅用于预览总览/分析。不会自动覆盖已有演示数据。',
+      loadDemo: '加载演示数据',
+      confirmLoadDemo: '确认加载演示数据？标题与备注会带 [demo] 标记。',
+      demoLoaded: '演示数据已加载',
+      demoSkipped: '已存在演示数据，已跳过',
+      demoFailed: '演示数据加载失败',
     },
     planner: {
       addContent: '新增内容',
@@ -360,7 +368,7 @@ export const messages = {
       settings: {
         title: 'Settings',
         description: 'Workspace defaults, timezone, week start, backup/restore, and demo data.',
-        hint: 'Demo data loading will arrive in a later phase.',
+        hint: 'Load [demo]-tagged sample data to preview Overview and Analytics.',
       },
     },
     settings: {
@@ -385,6 +393,14 @@ export const messages = {
       schemaVersion: 'Schema version',
       exportedAt: 'Exported at',
       counts: 'Record counts',
+      demoSection: 'Demo data',
+      demoWarning:
+        'Adds [demo]-tagged creators, campaigns, posts, and metrics for Overview/Analytics preview. Existing demo data is not overwritten automatically.',
+      loadDemo: 'Load demo data',
+      confirmLoadDemo: 'Load demo data? Titles and notes will be marked with [demo].',
+      demoLoaded: 'Demo data loaded',
+      demoSkipped: 'Demo data already present; skipped',
+      demoFailed: 'Failed to load demo data',
     },
     planner: {
       addContent: 'Add content',
