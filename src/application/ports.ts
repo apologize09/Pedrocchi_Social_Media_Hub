@@ -63,6 +63,7 @@ export interface BrandRepository {
 
 export interface MetricSnapshotRepository {
   listByPost(postId: string): Promise<MetricSnapshot[]>
+  listByBrand(brandId: string): Promise<MetricSnapshot[]>
   create(input: MetricSnapshot): Promise<MetricSnapshot>
   clear(): Promise<void>
 }

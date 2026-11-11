@@ -123,5 +123,10 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Local workspace + Pedrocchi brand bootstrap on first launch.
 - [x] JSON backup export and confirmed restore with schema validation/preview.
 - [x] UI does not import Dexie directly.
-- [ ] Content Planner CRUD UI (Phase 2).
 - Provisional defaults: timezone `UTC`, week start Monday (OQ-02/OQ-03).
+
+### Phase 2 — Content Planner
+- [x] TanStack Table planner with inline edit, filters, sorting, saved views.
+- [x] Column visibility/resize, row selection, bulk status/delete.
+- [x] Soft delete with undo, duplication, weekly summary, target progress, detail drawer.
+- [ ] CSV/XLSX import-export (Phase 3).

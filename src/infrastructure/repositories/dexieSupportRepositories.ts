@@ -64,6 +64,9 @@ export function createDexieMetricSnapshotRepository(
     async listByPost(postId) {
       return db.metricSnapshots.where('postId').equals(postId).toArray()
     },
+    async listByBrand(brandId) {
+      return db.metricSnapshots.where('brandId').equals(brandId).toArray()
+    },
     async create(input) {
       const parsed = metricSnapshotSchema.parse(input)
       await db.metricSnapshots.add(parsed)
