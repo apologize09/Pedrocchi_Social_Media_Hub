@@ -13,10 +13,7 @@ import {
   type Platform,
   type PostStatus,
 } from '@/domain/enums'
-import {
-  syncPrimaryTarget,
-  type PlatformTargetDraft,
-} from '@/features/content-planner/lib/targetSync'
+import { type PlatformTargetDraft } from '@/features/content-planner/lib/targetSync'
 import { createId } from '@/domain/ids'
 import {
   labelContentType,
@@ -42,7 +39,7 @@ export type PostFormDraft = {
   notes: string
   creatorId?: string
   campaignId?: string
-  /** Targets keyed by platform for create (multi) or edit (single platform key). */
+  /** Targets keyed by selected platform (create and edit). */
   targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>>
 }
 
@@ -63,15 +60,35 @@ export type CreatePostPayload = {
   targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>>
 }
 
+export type SaveContentGroupPayload = {
+  contentGroupId: string
+  existing: Array<{ id: string; platform: Platform }>
+  title: string
+  platforms: Platform[]
+  contentType: ContentType
+  status: PostStatus
+  scheduledAt?: string
+  publishedAt?: string
+  caption?: string
+  hashtags: string[]
+  postUrl?: string
+  notes?: string
+  creatorId?: string
+  campaignId?: string
+  targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>>
+}
+
 interface PostDetailDrawerProps {
   mode: 'create' | 'edit'
   open: boolean
   post: Post | null
+  /** Sibling posts in the same content group (including the opened post). */
+  groupPosts?: Post[]
   creators: Creator[]
   campaigns: Campaign[]
   onClose: () => void
   onCreate: (payload: CreatePostPayload) => Promise<void>
-  onSave: (postId: string, patch: Partial<Post>) => Promise<void>
+  onSave: (payload: SaveContentGroupPayload) => Promise<void>
 }
 
 function toDatetimeLocal(value?: string) {
@@ -101,10 +118,16 @@ function targetsFromPost(post: Post): PlatformTargetDraft[] {
   return []
 }
 
-function draftFromPost(post: Post): PostFormDraft {
+function draftFromPost(post: Post, groupPosts: Post[]): PostFormDraft {
+  const siblings = groupPosts.length > 0 ? groupPosts : [post]
+  const platforms = siblings.map((item) => item.platform)
+  const targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>> = {}
+  for (const item of siblings) {
+    targetsByPlatform[item.platform] = targetsFromPost(item)
+  }
   return {
     title: post.title,
-    platforms: [post.platform],
+    platforms,
     contentType: post.contentType,
     status: post.status,
     scheduledAt: post.scheduledAt,
@@ -115,9 +138,7 @@ function draftFromPost(post: Post): PostFormDraft {
     notes: post.notes ?? '',
     creatorId: post.creatorId,
     campaignId: post.campaignId,
-    targetsByPlatform: {
-      [post.platform]: targetsFromPost(post),
-    },
+    targetsByPlatform,
   }
 }
 
@@ -141,6 +162,7 @@ export function PostDetailDrawer({
   mode,
   open,
   post,
+  groupPosts = [],
   creators,
   campaigns,
   onClose,
@@ -154,6 +176,7 @@ export function PostDetailDrawer({
       key={mode === 'edit' && post ? post.id : 'create'}
       mode={mode}
       post={post}
+      groupPosts={groupPosts}
       creators={creators}
       campaigns={campaigns}
       onClose={onClose}
@@ -166,6 +189,7 @@ export function PostDetailDrawer({
 function PostDetailDrawerForm({
   mode,
   post,
+  groupPosts,
   creators,
   campaigns,
   onClose,
@@ -174,15 +198,16 @@ function PostDetailDrawerForm({
 }: {
   mode: 'create' | 'edit'
   post: Post | null
+  groupPosts: Post[]
   creators: Creator[]
   campaigns: Campaign[]
   onClose: () => void
   onCreate: (payload: CreatePostPayload) => Promise<void>
-  onSave: (postId: string, patch: Partial<Post>) => Promise<void>
+  onSave: (payload: SaveContentGroupPayload) => Promise<void>
 }) {
   const { t } = useLocale()
   const [draft, setDraft] = useState<PostFormDraft>(() =>
-    mode === 'edit' && post ? draftFromPost(post) : emptyDraft(),
+    mode === 'edit' && post ? draftFromPost(post, groupPosts) : emptyDraft(),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -271,12 +296,12 @@ function PostDetailDrawerForm({
           targetsByPlatform: draft.targetsByPlatform,
         })
       } else if (post) {
-        const platform = draft.platforms[0] ?? post.platform
-        const targets = draft.targetsByPlatform[platform] ?? []
-        const primary = syncPrimaryTarget(targets)
-        await onSave(post.id, {
+        const siblings = groupPosts.length > 0 ? groupPosts : [post]
+        await onSave({
+          contentGroupId: post.contentGroupId ?? createId(),
+          existing: siblings.map((item) => ({ id: item.id, platform: item.platform })),
           title: draft.title.trim(),
-          platform,
+          platforms: draft.platforms,
           contentType: draft.contentType,
           status: draft.status,
           scheduledAt: draft.scheduledAt,
@@ -287,7 +312,7 @@ function PostDetailDrawerForm({
           notes: draft.notes.trim() || undefined,
           creatorId: draft.creatorId,
           campaignId: draft.campaignId,
-          ...primary,
+          targetsByPlatform: draft.targetsByPlatform,
         })
       }
     } catch (err) {
@@ -332,47 +357,21 @@ function PostDetailDrawerForm({
             />
           </label>
 
-          {mode === 'create' ? (
-            <fieldset className="space-y-2">
-              <legend className="text-muted-foreground">{t.planner.drawer.platforms}</legend>
-              <div className="flex flex-wrap gap-3">
-                {PLATFORMS.map((platform) => (
-                  <label key={platform} className="inline-flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={draft.platforms.includes(platform)}
-                      onChange={() => togglePlatform(platform)}
-                    />
-                    <span>{labelPlatform(t, platform)}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ) : (
-            <label className="block space-y-1">
-              <span className="text-muted-foreground">{t.planner.drawer.platformSingle}</span>
-              <select
-                className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={draft.platforms[0]}
-                onChange={(event) => {
-                  const platform = event.target.value as Platform
-                  setDraft((prev) => ({
-                    ...prev,
-                    platforms: [platform],
-                    targetsByPlatform: {
-                      [platform]: prev.targetsByPlatform[prev.platforms[0]] ?? [],
-                    },
-                  }))
-                }}
-              >
-                {PLATFORMS.map((platform) => (
-                  <option key={platform} value={platform}>
-                    {labelPlatform(t, platform)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <fieldset className="space-y-2">
+            <legend className="text-muted-foreground">{t.planner.drawer.platforms}</legend>
+            <div className="flex flex-wrap gap-3">
+              {PLATFORMS.map((platform) => (
+                <label key={platform} className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={draft.platforms.includes(platform)}
+                    onChange={() => togglePlatform(platform)}
+                  />
+                  <span>{labelPlatform(t, platform)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block space-y-1">

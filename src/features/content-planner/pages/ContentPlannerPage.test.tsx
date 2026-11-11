@@ -55,6 +55,52 @@ describe('Content Planner interactions', () => {
     expect(after.total).toBeGreaterThan(0)
   })
 
+  it('shows multi-select platforms when editing post details', async () => {
+    const user = userEvent.setup()
+    const repos = getLocalRepositories()
+    const boot = await bootstrapLocalWorkspace(repos)
+    await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      title: '可编辑内容',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'planned',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/content-planner']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(await screen.findByText('可编辑内容')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '详情' }))
+
+    expect(await screen.findByRole('dialog', { name: '内容详情' })).toBeInTheDocument()
+    expect(screen.getByText('发布平台（可多选）')).toBeInTheDocument()
+
+    const youtube = screen.getByRole('checkbox', { name: 'YouTube' })
+    expect(youtube).not.toBeChecked()
+    await user.click(youtube)
+    expect(youtube).toBeChecked()
+    await user.click(screen.getByRole('button', { name: '保存详情' }))
+
+    await screen.findByRole('button', { name: '新增内容' })
+    const after = await repos.posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      pageSize: 50,
+    })
+    expect(after.items.map((item) => item.platform).sort()).toEqual(['instagram', 'youtube'])
+    expect(new Set(after.items.map((item) => item.contentGroupId)).size).toBe(1)
+  })
+
   it('opens the import/export dialog from the planner', async () => {
     const user = userEvent.setup()
     await bootstrapLocalWorkspace(getLocalRepositories())

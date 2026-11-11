@@ -29,6 +29,7 @@ import { ImportExportDialog } from '@/features/content-planner/components/Import
 import {
   PostDetailDrawer,
   type CreatePostPayload,
+  type SaveContentGroupPayload,
 } from '@/features/content-planner/components/PostDetailDrawer'
 import { TargetProgressCell } from '@/features/content-planner/components/TargetProgressCell'
 import { syncPrimaryTarget } from '@/features/content-planner/lib/targetSync'
@@ -177,6 +178,66 @@ export function ContentPlannerPage() {
           ...primary,
         })
       }
+      ui.setSaveState('saved')
+      await data.refresh()
+      setDrawerMode('closed')
+      setDetailPostId(null)
+    } catch (error) {
+      ui.setSaveState('error', error instanceof Error ? error.message : t.planner.save.error)
+      throw error
+    }
+  }
+
+  async function handleSaveContentGroup(payload: SaveContentGroupPayload) {
+    if (!data.workspaceId || !data.brandId) return
+    ui.setSaveState('saving')
+    try {
+      const repos = getLocalRepositories()
+      const existingByPlatform = new Map(
+        payload.existing.map((item) => [item.platform, item.id] as const),
+      )
+      const selected = new Set(payload.platforms)
+
+      for (const platform of payload.platforms) {
+        const targets = payload.targetsByPlatform[platform] ?? []
+        const primary = syncPrimaryTarget(targets)
+        const shared = {
+          contentGroupId: payload.contentGroupId,
+          title: payload.title,
+          contentType: payload.contentType,
+          status: payload.status,
+          scheduledAt: payload.scheduledAt,
+          publishedAt: payload.publishedAt,
+          caption: payload.caption,
+          hashtags: payload.hashtags,
+          postUrl: payload.postUrl,
+          notes: payload.notes,
+          creatorId: payload.creatorId,
+          campaignId: payload.campaignId,
+          ...primary,
+        }
+        const existingId = existingByPlatform.get(platform)
+        if (existingId) {
+          await repos.posts.update(existingId, shared)
+        } else {
+          await repos.posts.create({
+            workspaceId: data.workspaceId,
+            brandId: data.brandId,
+            platform,
+            assetIds: [],
+            assetLinks: [],
+            ...shared,
+          })
+        }
+      }
+
+      const toDelete = payload.existing
+        .filter((item) => !selected.has(item.platform))
+        .map((item) => item.id)
+      if (toDelete.length > 0) {
+        await repos.posts.softDelete(toDelete)
+      }
+
       ui.setSaveState('saved')
       await data.refresh()
       setDrawerMode('closed')
@@ -521,6 +582,13 @@ export function ContentPlannerPage() {
 
   const selectedCount = Object.values(rowSelection).filter(Boolean).length
   const detailPost = data.posts.find((post) => post.id === detailPostId) ?? null
+  const detailGroupPosts = useMemo(() => {
+    if (!detailPost) return []
+    if (detailPost.contentGroupId) {
+      return posts.filter((post) => post.contentGroupId === detailPost.contentGroupId)
+    }
+    return [detailPost]
+  }, [detailPost, posts])
 
   return (
     <section className="space-y-5">
@@ -737,6 +805,7 @@ export function ContentPlannerPage() {
         mode={drawerMode === 'create' ? 'create' : 'edit'}
         open={drawerMode !== 'closed'}
         post={detailPost}
+        groupPosts={detailGroupPosts}
         creators={creators}
         campaigns={campaigns}
         onClose={() => {
@@ -744,11 +813,7 @@ export function ContentPlannerPage() {
           setDetailPostId(null)
         }}
         onCreate={handleCreateContent}
-        onSave={async (postId, patch) => {
-          await persistPatch(postId, patch)
-          setDrawerMode('closed')
-          setDetailPostId(null)
-        }}
+        onSave={handleSaveContentGroup}
       />
 
       {data.workspaceId && data.brandId ? (
