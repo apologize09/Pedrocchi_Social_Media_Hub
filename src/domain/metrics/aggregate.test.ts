@@ -208,6 +208,55 @@ describe('analytics aggregate helpers', () => {
     expect(top[0]?.metricValue).toBe(500)
   })
 
+  it('collapses content groups for top content, targets, and content counts', () => {
+    const posts = [
+      post({
+        id: 'ig',
+        title: 'Launch',
+        platform: 'instagram',
+        contentGroupId: 'g1',
+        targetMetrics: [
+          { metricKey: 'views', metricValue: 1000 },
+          { metricKey: 'reach', metricValue: 800 },
+        ],
+      }),
+      post({
+        id: 'yt',
+        title: 'Launch',
+        platform: 'youtube',
+        contentGroupId: 'g1',
+        targetMetricKey: 'views',
+        targetMetricValue: 2000,
+      }),
+      post({
+        id: 'solo',
+        title: 'Solo',
+        platform: 'tiktok',
+        targetMetricKey: 'views',
+        targetMetricValue: 500,
+      }),
+    ]
+    const snapshots = [
+      snap('ig', 'views', 1200),
+      snap('ig', 'reach', 700),
+      snap('yt', 'views', 3000),
+      snap('solo', 'views', 400),
+    ]
+    const byPost = indexSnapshotsByPost(snapshots)
+    const totals = computeMetricTotals(posts, [], byPost)
+    expect(totals.publishedCount).toBe(3)
+    expect(totals.contentCount).toBe(2)
+    expect(totals.averageViewsPerContent).toBeCloseTo((1200 + 3000 + 400) / 2)
+    // ig views+reach targets + yt views target + solo views target with actuals
+    expect(totals.targetAchievement).toBeCloseTo(((1200 + 700 + 3000 + 400) / (1000 + 800 + 2000 + 500)) * 100)
+
+    const top = topPostsByMetric(posts, byPost, 'views', 5)
+    expect(top).toHaveLength(2)
+    expect(top[0]?.title).toBe('Launch')
+    expect(top[0]?.platforms).toEqual(['youtube', 'instagram'])
+    expect(top[0]?.metricValue).toBe(4200)
+  })
+
   it('builds daily trend buckets inside the selected range', () => {
     const reference = new Date('2026-11-10T12:00:00.000Z')
     const range = resolveDateRange('last7', undefined, undefined, reference)

@@ -42,8 +42,8 @@ export const messages = {
       },
       analytics: {
         title: '数据分析',
-        description: '按日期、平台、创作者、活动与内容类型筛选的对比与趋势。',
-        hint: '加权互动率默认按触达；样本量可调。',
+        description: '按日期、平台、创作者、活动与内容类型筛选的对比与趋势；多平台内容按内容组汇总。',
+        hint: '加权互动率默认按触达；样本量可调；多平台内容合并为一条内容。',
       },
       creators: {
         title: '创作者',
@@ -282,7 +282,8 @@ export const messages = {
         month: '按月',
       },
       kpi: {
-        published: '已发布数',
+        published: '已发布平台帖',
+        content: '内容数',
         views: '观看合计',
         reach: '触达合计',
         impressions: '曝光合计',
@@ -290,6 +291,7 @@ export const messages = {
         rate: '加权互动率（触达）',
         rateByViews: '加权互动率（观看）',
         target: '目标达成',
+        avgViewsContent: '内容均观看',
       },
       metrics: {
         views: '观看',
@@ -302,14 +304,17 @@ export const messages = {
         engagements: '互动',
       },
       hints: {
-        published: '按 publishedAt 落入所选周期的已发布内容。',
+        published: '按 publishedAt 落入所选周期的已发布平台帖（同一内容多平台计多条）。',
+        content: '按 contentGroupId 合并后的内容件数；无分组时等于平台帖数。',
         views: '平台报告的观看合计（非去重）。',
         reach: '平台报告的触达合计；跨平台相加不等于独立人数。',
         impressions: '曝光与观看、触达不同，保持分列。',
         engagements: '优先使用 engagements；否则汇总已知 likes/comments/shares/saves，并标记部分覆盖。',
         rate: '加权互动率 = 互动合计 / 触达合计 × 100。',
         rateByViews: '加权互动率 = 互动合计 / 观看合计 × 100。',
-        target: '有目标且有实际值的帖子：实际合计 / 目标合计 × 100。',
+        target: '含多目标指标：有实际值的目标项实际合计 / 目标合计 × 100。',
+        avgViewsContent: '观看合计 / 内容数（内容组计为 1）。',
+        topContent: '同一内容多平台的指标相加展示；合计为平台报告值之和。',
       },
       coverage: {
         title: '数据覆盖',
@@ -333,7 +338,7 @@ export const messages = {
         creatorRanking: '创作者排名',
         engagementBreakdown: '互动构成',
         frequency: '发帖频次',
-        frequencyHint: '按所选粒度统计周期内已发布条数。',
+        frequencyHint: '按所选粒度统计周期内已发布内容数（多平台内容组合并计数）。',
       },
       charts: {
         separateAxesNote: '观看、触达、互动分列展示；跨平台合计为平台报告值之和，非去重受众。',
@@ -342,15 +347,18 @@ export const messages = {
       rank: {
         creator: '创作者',
         name: '名称',
-        posts: '发帖',
+        posts: '平台帖',
+        contents: '内容',
+        platforms: '平台',
         views: '观看',
         reach: '触达',
         engagements: '互动',
         rate: '加权互动率',
         avgViews: '篇均观看',
+        avgViewsContent: '内容均观看',
         target: '目标达成',
         lastPublished: '最近发布',
-        sampleNote: '比率排名可设置最少发帖数，避免小样本失真。',
+        sampleNote: '比率排名按内容数设置最少样本，避免小样本失真；多平台同内容计 1。',
       },
     },
     creators: {
@@ -411,8 +419,9 @@ export const messages = {
       },
       analytics: {
         title: 'Analytics',
-        description: 'Compare trends by date, platform, creator, campaign, and content type.',
-        hint: 'Weighted engagement rate defaults to reach; sample size is adjustable.',
+        description:
+          'Compare trends by date, platform, creator, campaign, and content type; multi-platform content is grouped.',
+        hint: 'Weighted engagement rate defaults to reach; multi-platform siblings count as one content unit.',
       },
       creators: {
         title: 'Creators',
@@ -653,7 +662,8 @@ export const messages = {
         month: 'Monthly',
       },
       kpi: {
-        published: 'Published posts',
+        published: 'Published platform posts',
+        content: 'Content units',
         views: 'Total views',
         reach: 'Total reach',
         impressions: 'Total impressions',
@@ -661,6 +671,7 @@ export const messages = {
         rate: 'Weighted engagement rate (reach)',
         rateByViews: 'Weighted engagement rate (views)',
         target: 'Target achievement',
+        avgViewsContent: 'Avg views / content',
       },
       metrics: {
         views: 'Views',
@@ -673,7 +684,9 @@ export const messages = {
         engagements: 'Engagements',
       },
       hints: {
-        published: 'Published posts whose publishedAt falls in the selected period.',
+        published:
+          'Published platform posts whose publishedAt falls in the selected period (multi-platform content counts once per platform).',
+        content: 'Unique content units after collapsing contentGroupId siblings.',
         views: 'Sum of platform-reported views (not deduplicated).',
         reach: 'Sum of platform-reported reach; cross-platform sum is not unique people.',
         impressions: 'Impressions stay distinct from views and reach.',
@@ -681,7 +694,10 @@ export const messages = {
           'Prefer stored engagements; otherwise sum known likes/comments/shares/saves and mark partial coverage.',
         rate: 'Weighted engagement rate = engagements / reach × 100.',
         rateByViews: 'Weighted engagement rate = engagements / views × 100.',
-        target: 'Posts with target + actual: sum(actual) / sum(target) × 100.',
+        target: 'Includes multi-target metrics: sum(actual) / sum(target) × 100 for pairs with data.',
+        avgViewsContent: 'Total views / content units (a content group counts as 1).',
+        topContent:
+          'Multi-platform siblings are ranked as one content unit; metric values are summed across platforms.',
       },
       coverage: {
         title: 'Data coverage',
@@ -699,13 +715,14 @@ export const messages = {
         platform: 'Platform breakdown',
         contentType: 'Content type performance',
         campaign: 'Campaign performance',
-        topPosts: 'Top performing posts',
+        topPosts: 'Top performing content',
         upcoming: 'Upcoming schedule (7 days)',
         attention: 'Needs attention',
         creatorRanking: 'Creator ranking',
         engagementBreakdown: 'Engagement breakdown',
         frequency: 'Posting frequency',
-        frequencyHint: 'Published post counts by selected granularity.',
+        frequencyHint:
+          'Counts unique content units per bucket (multi-platform siblings count once).',
       },
       charts: {
         separateAxesNote:
@@ -716,15 +733,19 @@ export const messages = {
       rank: {
         creator: 'Creator',
         name: 'Name',
-        posts: 'Posts',
+        posts: 'Platform posts',
+        contents: 'Content',
+        platforms: 'Platforms',
         views: 'Views',
         reach: 'Reach',
         engagements: 'Engagements',
         rate: 'Weighted rate',
         avgViews: 'Avg views/post',
+        avgViewsContent: 'Avg views/content',
         target: 'Target achievement',
         lastPublished: 'Last published',
-        sampleNote: 'Rate rankings support a minimum post count to reduce small-sample noise.',
+        sampleNote:
+          'Rate rankings use a minimum content-unit count; multi-platform siblings count as one.',
       },
     },
     creators: {

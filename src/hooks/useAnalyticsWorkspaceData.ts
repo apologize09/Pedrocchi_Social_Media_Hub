@@ -11,6 +11,7 @@ import {
   groupByCampaign,
   groupByContentType,
   groupByPlatform,
+  groupContentItems,
   indexSnapshotsByPost,
   needsAttentionPosts,
   previousEquivalentRange,
@@ -18,6 +19,7 @@ import {
   resolveDateRange,
   topPostsByMetric,
   upcomingSchedule,
+  type ContentListItem,
   type CreatorRankRow,
   type CoverageStats,
   type GroupMetricRow,
@@ -47,6 +49,7 @@ interface AnalyticsWorkspaceData {
   previousTotals: MetricTotals
   comparisons: {
     publishedCount: PeriodComparison
+    contentCount: PeriodComparison
     views: PeriodComparison
     reach: PeriodComparison
     engagements: PeriodComparison
@@ -60,8 +63,8 @@ interface AnalyticsWorkspaceData {
   trend: TrendPoint[]
   topPosts: TopPostRow[]
   creatorRanks: CreatorRankRow[]
-  upcoming: Post[]
-  attention: Post[]
+  upcoming: ContentListItem[]
+  attention: ContentListItem[]
   refresh: () => Promise<void>
 }
 
@@ -174,6 +177,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
       previousTotals,
       comparisons: {
         publishedCount: comparePeriods(currentTotals.publishedCount, previousTotals.publishedCount),
+        contentCount: comparePeriods(currentTotals.contentCount, previousTotals.contentCount),
         views: comparePeriods(currentTotals.views, previousTotals.views),
         reach: comparePeriods(currentTotals.reach, previousTotals.reach),
         engagements: comparePeriods(currentTotals.engagements, previousTotals.engagements),
@@ -213,12 +217,10 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
         minPublishedCount: filters.minPublishedCount,
         sortBy: filters.creatorSortBy,
       }),
-      upcoming: upcomingSchedule(
-        filterPosts(posts, analyticsFilters),
-        new Date(),
-        7,
+      upcoming: groupContentItems(
+        upcomingSchedule(filterPosts(posts, analyticsFilters), new Date(), 7),
       ),
-      attention: needsAttentionPosts(filterPosts(posts, analyticsFilters)),
+      attention: groupContentItems(needsAttentionPosts(filterPosts(posts, analyticsFilters))),
     }
   }, [
     campaigns,

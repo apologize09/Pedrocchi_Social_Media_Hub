@@ -144,3 +144,4 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Analytics dimensions, engagement breakdown, campaign table, posting frequency, creator ranking.
 - [x] Creators directory + ranking with minimum sample-size control; Unassigned retained.
 - [x] Settings can load `[demo]`-tagged sample data for Overview/Analytics preview.
+- [x] Content-group aware analytics: content-unit counts, multi-platform top content, multi-target achievement, grouped upcoming/attention.

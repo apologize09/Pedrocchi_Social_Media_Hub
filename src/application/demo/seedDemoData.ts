@@ -6,7 +6,7 @@ import type { ContentType, MetricKey, Platform, PostStatus } from '@/domain/enum
 import { createId, nowIso } from '@/domain/ids'
 
 export const DEMO_MARKER = '[demo]'
-export const DEMO_SEED_VERSION = 1
+export const DEMO_SEED_VERSION = 2
 
 export interface DemoSeedResult {
   creators: number
@@ -540,6 +540,77 @@ export async function seedDemoData(
     createdAt: now,
   })
   metricCount += 3
+
+  // Multi-platform content group (mirrors planner contentGroupId UX)
+  const crossGroupId = createId()
+  const crossTitle = `${DEMO_MARKER} Cross-Platform Launch`
+  const crossPublishedAt = dayIso(reference, -2, 14)
+  for (const spec of [
+    {
+      platform: 'instagram' as Platform,
+      views: 6400,
+      reach: 4100,
+      engagements: 520,
+      targetMetricKey: 'views' as MetricKey,
+      targetMetricValue: 5000,
+      targetMetrics: [
+        { metricKey: 'views' as MetricKey, metricValue: 5000 },
+        { metricKey: 'reach' as MetricKey, metricValue: 3500 },
+      ],
+    },
+    {
+      platform: 'youtube' as Platform,
+      views: 11200,
+      reach: 7800,
+      engagements: 910,
+      targetMetricKey: 'views' as MetricKey,
+      targetMetricValue: 10000,
+      targetMetrics: [{ metricKey: 'views' as MetricKey, metricValue: 10000 }],
+    },
+  ]) {
+    const crossPost = await repos.posts.create({
+      workspaceId: options.workspaceId,
+      brandId: options.brandId,
+      contentGroupId: crossGroupId,
+      title: crossTitle,
+      platform: spec.platform,
+      contentType: 'reel',
+      status: 'published',
+      publishedAt: crossPublishedAt,
+      caption: 'One content piece published to Instagram + YouTube.',
+      hashtags: ['demo', 'crossplatform', 'launch'],
+      assetIds: [],
+      assetLinks: [],
+      postUrl: `https://example.com/demo/cross-${spec.platform}`,
+      creatorId: creators.get('giulia')?.id,
+      campaignId: campaigns.get('spring')?.id,
+      targetMetricKey: spec.targetMetricKey,
+      targetMetricValue: spec.targetMetricValue,
+      targetMetrics: spec.targetMetrics,
+      notes: `${DEMO_MARKER} seed v${DEMO_SEED_VERSION} · content group`,
+    })
+    postCount += 1
+    for (const [metricKey, metricValue] of [
+      ['views', spec.views],
+      ['reach', spec.reach],
+      ['engagements', spec.engagements],
+    ] as Array<[MetricKey, number]>) {
+      await repos.metricSnapshots.create({
+        id: createId(),
+        workspaceId: options.workspaceId,
+        brandId: options.brandId,
+        postId: crossPost.id,
+        platform: spec.platform,
+        metricKey,
+        metricValue,
+        capturedAt: dayIso(reference, -2, 16),
+        source: 'manual',
+        sourceLabel: `${DEMO_MARKER} seed`,
+        createdAt: now,
+      })
+      metricCount += 1
+    }
+  }
 
   return {
     creators: creators.size,

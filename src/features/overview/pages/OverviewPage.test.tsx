@@ -52,7 +52,7 @@ describe('Overview analytics page', () => {
     )
 
     expect(await screen.findByRole('heading', { name: '总览' })).toBeInTheDocument()
-    expect(await screen.findByText('已发布数')).toBeInTheDocument()
+    expect(await screen.findByText('内容数')).toBeInTheDocument()
     expect(screen.getByText('数据覆盖')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
+import { format, parseISO } from 'date-fns'
 import type { ContentType, Platform } from '@/domain/enums'
-import type { GroupMetricRow } from '@/domain/metrics/aggregate'
+import type { GroupMetricRow, TopPostRow } from '@/domain/metrics/aggregate'
 import { AnalyticsFilterBar } from '@/features/analytics/components/AnalyticsFilterBar'
 import { CoverageStrip } from '@/features/analytics/components/CoverageStrip'
 import { formatMetric, formatPercent } from '@/features/analytics/components/format'
@@ -40,7 +41,19 @@ export function AnalyticsPage() {
 
       <CoverageStrip coverage={data.coverage} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <KpiCard
+          label={t.analytics.kpi.content}
+          value={data.currentTotals.contentCount}
+          comparison={data.comparisons.contentCount}
+          hint={t.analytics.hints.content}
+        />
+        <KpiCard
+          label={t.analytics.kpi.published}
+          value={data.currentTotals.publishedCount}
+          comparison={data.comparisons.publishedCount}
+          hint={t.analytics.hints.published}
+        />
         <KpiCard
           label={t.analytics.kpi.views}
           value={data.currentTotals.views}
@@ -54,11 +67,6 @@ export function AnalyticsPage() {
           hint={t.analytics.hints.reach}
         />
         <KpiCard
-          label={t.analytics.kpi.impressions}
-          value={data.currentTotals.impressions}
-          hint={t.analytics.hints.impressions}
-        />
-        <KpiCard
           label={t.analytics.kpi.rateByViews}
           value={data.currentTotals.weightedEngagementRateByViews}
           format="percent"
@@ -66,10 +74,19 @@ export function AnalyticsPage() {
           hint={t.analytics.hints.rateByViews}
           partial={data.currentTotals.engagementsPartial}
         />
+        <KpiCard
+          label={t.analytics.kpi.target}
+          value={data.currentTotals.targetAchievement}
+          comparison={data.comparisons.targetAchievement}
+          format="percent"
+          digits={1}
+          hint={t.analytics.hints.target}
+        />
       </div>
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.analytics.sections.trend}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t.analytics.charts.platformSumNote}</p>
         <div className="mt-3">
           <TrendChart data={data.trend} />
         </div>
@@ -108,6 +125,8 @@ export function AnalyticsPage() {
         />
       </div>
 
+      <TopContentTable rows={data.topPosts} empty={t.analytics.empty} />
+
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.analytics.sections.creatorRanking}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t.analytics.rank.sampleNote}</p>
@@ -116,18 +135,19 @@ export function AnalyticsPage() {
             <thead className="bg-surface-muted/70 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">{t.analytics.rank.creator}</th>
+                <th className="px-2 py-2">{t.analytics.rank.contents}</th>
                 <th className="px-2 py-2">{t.analytics.rank.posts}</th>
                 <th className="px-2 py-2">{t.analytics.rank.views}</th>
                 <th className="px-2 py-2">{t.analytics.rank.reach}</th>
                 <th className="px-2 py-2">{t.analytics.rank.engagements}</th>
                 <th className="px-2 py-2">{t.analytics.rank.rate}</th>
-                <th className="px-2 py-2">{t.analytics.rank.avgViews}</th>
+                <th className="px-2 py-2">{t.analytics.rank.avgViewsContent}</th>
               </tr>
             </thead>
             <tbody>
               {data.creatorRanks.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-2 py-4 text-muted-foreground">
+                  <td colSpan={8} className="px-2 py-4 text-muted-foreground">
                     {t.analytics.empty}
                   </td>
                 </tr>
@@ -135,6 +155,7 @@ export function AnalyticsPage() {
                 data.creatorRanks.map((row) => (
                   <tr key={row.creatorId ?? 'unassigned'} className="border-t border-border/70">
                     <td className="px-2 py-2 font-medium">{row.creatorName}</td>
+                    <td className="px-2 py-2 tabular-nums">{row.contentCount}</td>
                     <td className="px-2 py-2 tabular-nums">{row.publishedCount}</td>
                     <td className="px-2 py-2 tabular-nums">{formatMetric(row.views)}</td>
                     <td className="px-2 py-2 tabular-nums">{formatMetric(row.reach)}</td>
@@ -143,7 +164,7 @@ export function AnalyticsPage() {
                       {formatPercent(row.weightedEngagementRateByReach)}
                     </td>
                     <td className="px-2 py-2 tabular-nums">
-                      {formatMetric(row.averageViewsPerPost, 1)}
+                      {formatMetric(row.averageViewsPerContent, 1)}
                     </td>
                   </tr>
                 ))
@@ -166,10 +187,59 @@ export function AnalyticsPage() {
               <p className="mt-1 font-semibold tabular-nums text-foreground">
                 {point.publishedCount}
               </p>
+              {point.platformPostCount !== point.publishedCount ? (
+                <p className="text-[11px] text-muted-foreground">
+                  {t.analytics.rank.posts}: {point.platformPostCount}
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>
       </section>
+    </section>
+  )
+}
+
+function TopContentTable({ rows, empty }: { rows: TopPostRow[]; empty: string }) {
+  const { t } = useLocale()
+  return (
+    <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+      <h3 className="text-sm font-semibold text-foreground">{t.analytics.sections.topPosts}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">{t.analytics.hints.topContent}</p>
+      <div className="mt-3 overflow-auto">
+        <table className="min-w-full text-sm">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr>
+              <th className="px-2 py-1">{t.analytics.rank.name}</th>
+              <th className="px-2 py-1">{t.analytics.rank.platforms}</th>
+              <th className="px-2 py-1">{t.analytics.rank.views}</th>
+              <th className="px-2 py-1">{t.analytics.rank.lastPublished}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-2 py-3 text-muted-foreground">
+                  {empty}
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr key={row.id} className="border-t border-border/70">
+                  <td className="px-2 py-1.5 font-medium">{row.title}</td>
+                  <td className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {row.platforms.map((platform) => labelPlatform(t, platform)).join(' · ')}
+                  </td>
+                  <td className="px-2 py-1.5 tabular-nums">{formatMetric(row.metricValue)}</td>
+                  <td className="px-2 py-1.5 tabular-nums text-muted-foreground">
+                    {row.publishedAt ? format(parseISO(row.publishedAt), 'yyyy-MM-dd') : '—'}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
@@ -192,6 +262,7 @@ function MetricTable({
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-2 py-1">{t.analytics.rank.name}</th>
+              <th className="px-2 py-1">{t.analytics.rank.contents}</th>
               <th className="px-2 py-1">{t.analytics.rank.posts}</th>
               <th className="px-2 py-1">{t.analytics.rank.views}</th>
               <th className="px-2 py-1">{t.analytics.rank.rate}</th>
@@ -200,7 +271,7 @@ function MetricTable({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-2 py-3 text-muted-foreground">
+                <td colSpan={5} className="px-2 py-3 text-muted-foreground">
                   {empty}
                 </td>
               </tr>
@@ -208,6 +279,7 @@ function MetricTable({
               rows.map((row) => (
                 <tr key={row.key} className="border-t border-border/70">
                   <td className="px-2 py-1.5">{row.label}</td>
+                  <td className="px-2 py-1.5 tabular-nums">{row.contentCount}</td>
                   <td className="px-2 py-1.5 tabular-nums">{row.publishedCount}</td>
                   <td className="px-2 py-1.5 tabular-nums">{formatMetric(row.views)}</td>
                   <td className="px-2 py-1.5 tabular-nums">

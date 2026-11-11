@@ -133,7 +133,7 @@ export function CreatorsPage() {
             <thead className="bg-surface-muted/70 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">{t.analytics.rank.creator}</th>
-                <th className="px-2 py-2">{t.analytics.rank.posts}</th>
+                <th className="px-2 py-2">{t.analytics.rank.contents}</th>
                 <th className="px-2 py-2">{t.analytics.rank.views}</th>
                 <th className="px-2 py-2">{t.analytics.rank.reach}</th>
                 <th className="px-2 py-2">{t.analytics.rank.engagements}</th>
@@ -154,7 +154,7 @@ export function CreatorsPage() {
                 data.creatorRanks.map((row) => (
                   <tr key={row.creatorId ?? 'unassigned'} className="border-t border-border/70">
                     <td className="px-2 py-2 font-medium">{row.creatorName}</td>
-                    <td className="px-2 py-2 tabular-nums">{row.publishedCount}</td>
+                    <td className="px-2 py-2 tabular-nums">{row.contentCount}</td>
                     <td className="px-2 py-2 tabular-nums">{formatMetric(row.views)}</td>
                     <td className="px-2 py-2 tabular-nums">{formatMetric(row.reach)}</td>
                     <td className="px-2 py-2 tabular-nums">{formatMetric(row.engagements)}</td>

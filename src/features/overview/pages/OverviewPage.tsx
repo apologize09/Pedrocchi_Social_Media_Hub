@@ -38,10 +38,10 @@ export function OverviewPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <KpiCard
-          label={t.analytics.kpi.published}
-          value={data.currentTotals.publishedCount}
-          comparison={data.comparisons.publishedCount}
-          hint={t.analytics.hints.published}
+          label={t.analytics.kpi.content}
+          value={data.currentTotals.contentCount}
+          comparison={data.comparisons.contentCount}
+          hint={t.analytics.hints.content}
           coverageLabel={`${t.analytics.coverage.short}: ${formatPercent(data.coverage.pctAnySnapshot, 0)}`}
         />
         <KpiCard
@@ -115,11 +115,11 @@ export function OverviewPage() {
           ) : (
             <ul className="space-y-2 text-sm">
               {data.topPosts.map((post) => (
-                <li key={post.postId} className="flex items-start justify-between gap-2">
+                <li key={post.id} className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">{post.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {labelPlatform(t, post.platform)}
+                      {post.platforms.map((platform) => labelPlatform(t, platform)).join(' · ')}
                       {post.publishedAt
                         ? ` · ${format(parseISO(post.publishedAt), 'yyyy-MM-dd')}`
                         : ''}
@@ -139,17 +139,18 @@ export function OverviewPage() {
             <p className="text-sm text-muted-foreground">{t.analytics.empty}</p>
           ) : (
             <ul className="space-y-2 text-sm">
-              {data.upcoming.slice(0, 8).map((post) => (
-                <li key={post.id} className="flex items-start justify-between gap-2">
+              {data.upcoming.slice(0, 8).map((item) => (
+                <li key={item.id} className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-foreground">{post.title}</p>
+                    <p className="truncate font-medium text-foreground">{item.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {labelPlatform(t, post.platform)} · {labelStatus(t, post.status)}
+                      {item.platforms.map((platform) => labelPlatform(t, platform)).join(' · ')} ·{' '}
+                      {labelStatus(t, item.status)}
                     </p>
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {post.scheduledAt
-                      ? format(parseISO(post.scheduledAt), 'MM-dd HH:mm')
+                    {item.scheduledAt
+                      ? format(parseISO(item.scheduledAt), 'MM-dd HH:mm')
                       : '—'}
                   </span>
                 </li>
@@ -163,11 +164,12 @@ export function OverviewPage() {
             <p className="text-sm text-muted-foreground">{t.analytics.empty}</p>
           ) : (
             <ul className="space-y-2 text-sm">
-              {data.attention.slice(0, 8).map((post) => (
-                <li key={post.id}>
-                  <p className="truncate font-medium text-foreground">{post.title}</p>
+              {data.attention.slice(0, 8).map((item) => (
+                <li key={item.id}>
+                  <p className="truncate font-medium text-foreground">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {labelPlatform(t, post.platform)} · {labelStatus(t, post.status)}
+                    {item.platforms.map((platform) => labelPlatform(t, platform)).join(' · ')} ·{' '}
+                    {labelStatus(t, item.status)}
                   </p>
                 </li>
               ))}

@@ -69,9 +69,15 @@ export interface MetricTotals {
   weightedEngagementRateByReach: number | null
   weightedEngagementRateByViews: number | null
   averageViewsPerPost: number | null
+  /** Average views using unique content units (contentGroupId) as denominator. */
+  averageViewsPerContent: number | null
   targetAchievement: number | null
+  /** Platform-level published post rows (one per platform). */
   publishedCount: number
+  /** Unique content pieces after collapsing contentGroupId siblings. */
+  contentCount: number
   plannedCount: number
+  plannedContentCount: number
 }
 
 export interface PeriodComparison {
@@ -85,6 +91,7 @@ export interface GroupMetricRow {
   key: string
   label: string
   publishedCount: number
+  contentCount: number
   views: number | null
   reach: number | null
   impressions: number | null
@@ -96,7 +103,9 @@ export interface GroupMetricRow {
 export interface TrendPoint {
   key: string
   label: string
+  /** Unique content units published in the bucket (content groups collapsed). */
   publishedCount: number
+  platformPostCount: number
   views: number | null
   reach: number | null
   engagements: number | null
@@ -106,22 +115,106 @@ export interface CreatorRankRow {
   creatorId: string | null
   creatorName: string
   publishedCount: number
+  contentCount: number
   views: number | null
   reach: number | null
   engagements: number | null
   weightedEngagementRateByReach: number | null
   averageViewsPerPost: number | null
+  averageViewsPerContent: number | null
   targetAchievement: number | null
   lastPublishedAt: string | null
 }
 
 export interface TopPostRow {
+  /** Content unit id: contentGroupId or post id. */
+  id: string
   postId: string
   title: string
   platform: Platform
+  platforms: Platform[]
+  postIds: string[]
   publishedAt?: string
   metricKey: MetricKey
   metricValue: number | null
+}
+
+export interface ContentListItem {
+  id: string
+  title: string
+  platforms: Platform[]
+  status: Post['status']
+  scheduledAt?: string
+  publishedAt?: string
+  postIds: string[]
+}
+
+export function contentUnitKey(post: Post): string {
+  return post.contentGroupId ?? post.id
+}
+
+export function countContentUnits(posts: Post[]): number {
+  return new Set(posts.map(contentUnitKey)).size
+}
+
+function sortPlatforms(platforms: Platform[]): Platform[] {
+  const order = new Map(
+    (['youtube', 'instagram', 'facebook', 'tiktok'] as Platform[]).map((platform, index) => [
+      platform,
+      index,
+    ]),
+  )
+  return [...platforms].sort(
+    (left, right) => (order.get(left) ?? 99) - (order.get(right) ?? 99),
+  )
+}
+
+export function groupContentItems(posts: Post[]): ContentListItem[] {
+  const groups = new Map<string, Post[]>()
+  const order: string[] = []
+  for (const post of posts) {
+    const key = contentUnitKey(post)
+    if (!groups.has(key)) {
+      groups.set(key, [])
+      order.push(key)
+    }
+    groups.get(key)!.push(post)
+  }
+  return order.map((id) => {
+    const siblings = groups.get(id) ?? []
+    const primary = siblings[0]!
+    return {
+      id,
+      title: primary.title,
+      platforms: sortPlatforms([...new Set(siblings.map((item) => item.platform))]),
+      status: primary.status,
+      scheduledAt: siblings
+        .map((item) => item.scheduledAt)
+        .filter((value): value is string => Boolean(value))
+        .sort()[0],
+      publishedAt: siblings
+        .map((item) => item.publishedAt)
+        .filter((value): value is string => Boolean(value))
+        .sort()[0],
+      postIds: siblings.map((item) => item.id),
+    }
+  })
+}
+
+function targetsOf(
+  post: Post,
+): Array<{ metricKey: MetricKey; metricValue: number }> {
+  if (post.targetMetrics && post.targetMetrics.length > 0) {
+    return post.targetMetrics.filter((item) => item.metricValue > 0)
+  }
+  if (
+    post.targetMetricKey !== undefined &&
+    post.targetMetricValue !== undefined &&
+    post.targetMetricValue > 0
+  ) {
+    return [{ metricKey: post.targetMetricKey, metricValue: post.targetMetricValue }]
+  }
+  return []
 }
 
 function pct(numerator: number, denominator: number): number | null {
@@ -322,14 +415,16 @@ export function computeTargetAchievement(
   let actualSum = 0
   let sawPair = false
   for (const post of posts) {
-    if (!post.targetMetricKey || post.targetMetricValue === undefined || post.targetMetricValue === 0) {
-      continue
+    const targets = targetsOf(post)
+    if (targets.length === 0) continue
+    const snaps = snapshotsByPost.get(post.id) ?? []
+    for (const target of targets) {
+      const actual = latestMetricValue(snaps, target.metricKey)
+      if (actual === null) continue
+      targetSum += target.metricValue
+      actualSum += actual
+      sawPair = true
     }
-    const actual = latestMetricValue(snapshotsByPost.get(post.id) ?? [], post.targetMetricKey)
-    if (actual === null) continue
-    targetSum += post.targetMetricValue
-    actualSum += actual
-    sawPair = true
   }
   if (!sawPair || targetSum <= 0) return null
   return (actualSum / targetSum) * 100
@@ -348,6 +443,8 @@ export function computeMetricTotals(
   const shares = sumMetric(publishedPosts, snapshotsByPost, 'shares')
   const saves = sumMetric(publishedPosts, snapshotsByPost, 'saves')
   const engagements = sumEngagements(publishedPosts, snapshotsByPost)
+  const contentCount = countContentUnits(publishedPosts)
+  const plannedContentCount = countContentUnits(plannedPosts)
 
   const weightedEngagementRateByReach =
     reach !== null && reach > 0 && engagements.value !== null
@@ -359,6 +456,8 @@ export function computeMetricTotals(
       : null
   const averageViewsPerPost =
     publishedPosts.length > 0 && views !== null ? views / publishedPosts.length : null
+  const averageViewsPerContent =
+    contentCount > 0 && views !== null ? views / contentCount : null
 
   return {
     views,
@@ -373,9 +472,12 @@ export function computeMetricTotals(
     weightedEngagementRateByReach,
     weightedEngagementRateByViews,
     averageViewsPerPost,
+    averageViewsPerContent,
     targetAchievement: computeTargetAchievement(publishedPosts, snapshotsByPost),
     publishedCount: publishedPosts.length,
+    contentCount,
     plannedCount: plannedPosts.length,
+    plannedContentCount,
   }
 }
 
@@ -448,6 +550,7 @@ function buildGroupRow(
     key,
     label,
     publishedCount: totals.publishedCount,
+    contentCount: totals.contentCount,
     views: totals.views,
     reach: totals.reach,
     impressions: totals.impressions,
@@ -557,7 +660,8 @@ export function buildTrendSeries(
     return {
       key,
       label,
-      publishedCount: totals.publishedCount,
+      publishedCount: totals.contentCount,
+      platformPostCount: totals.publishedCount,
       views: totals.views,
       reach: totals.reach,
       engagements: totals.engagements,
@@ -605,17 +709,19 @@ export function rankCreators(
       creatorName:
         creatorId === null ? options.unassignedLabel : (nameById.get(creatorId) ?? creatorId),
       publishedCount: totals.publishedCount,
+      contentCount: totals.contentCount,
       views: totals.views,
       reach: totals.reach,
       engagements: totals.engagements,
       weightedEngagementRateByReach: totals.weightedEngagementRateByReach,
       averageViewsPerPost: totals.averageViewsPerPost,
+      averageViewsPerContent: totals.averageViewsPerContent,
       targetAchievement: totals.targetAchievement,
       lastPublishedAt,
     }
   })
 
-  const filtered = rows.filter((row) => row.publishedCount >= options.minPublishedCount)
+  const filtered = rows.filter((row) => row.contentCount >= options.minPublishedCount)
   const desc = options.sortDesc !== false
   filtered.sort((a, b) => {
     const av = a[options.sortBy]
@@ -633,18 +739,43 @@ export function topPostsByMetric(
   metricKey: MetricKey,
   limit = 5,
 ): TopPostRow[] {
-  return posts
-    .map((post) => ({
-      postId: post.id,
-      title: post.title,
-      platform: post.platform,
-      publishedAt: post.publishedAt,
+  const groups = new Map<string, Post[]>()
+  for (const post of posts) {
+    const key = contentUnitKey(post)
+    const list = groups.get(key) ?? []
+    list.push(post)
+    groups.set(key, list)
+  }
+
+  const rows: TopPostRow[] = []
+  for (const [id, siblings] of groups.entries()) {
+    let metricValue: number | null = null
+    for (const post of siblings) {
+      const value = latestMetricValue(snapshotsByPost.get(post.id) ?? [], metricKey)
+      if (value === null) continue
+      metricValue = metricValue === null ? value : metricValue + value
+    }
+    if (metricValue === null) continue
+    const platforms = sortPlatforms([...new Set(siblings.map((item) => item.platform))])
+    const primary = siblings[0]!
+    const publishedAt = siblings
+      .map((item) => item.publishedAt)
+      .filter((value): value is string => Boolean(value))
+      .sort()[0]
+    rows.push({
+      id,
+      postId: primary.id,
+      title: primary.title,
+      platform: platforms[0] ?? primary.platform,
+      platforms,
+      postIds: siblings.map((item) => item.id),
+      publishedAt,
       metricKey,
-      metricValue: latestMetricValue(snapshotsByPost.get(post.id) ?? [], metricKey),
-    }))
-    .filter((row) => row.metricValue !== null)
-    .sort((a, b) => (b.metricValue ?? 0) - (a.metricValue ?? 0))
-    .slice(0, limit)
+      metricValue,
+    })
+  }
+
+  return rows.sort((a, b) => (b.metricValue ?? 0) - (a.metricValue ?? 0)).slice(0, limit)
 }
 
 export function upcomingSchedule(posts: Post[], reference = new Date(), days = 7): Post[] {
