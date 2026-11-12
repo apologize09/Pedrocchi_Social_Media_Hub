@@ -178,7 +178,7 @@ describe('Content Planner interactions', () => {
     expect(within(row as HTMLElement).queryByText('800 / 1000')).not.toBeInTheDocument()
     expect(within(row as HTMLElement).queryByText('views')).not.toBeInTheDocument()
 
-    await user.click(within(row as HTMLElement).getByRole('button', { name: '展开' }))
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '向右展开' }))
     const panel = await screen.findByRole('dialog', { name: '目标进度' })
     expect(panel).toHaveTextContent('800 / 1000')
     expect(panel).toHaveTextContent('250 / 500')

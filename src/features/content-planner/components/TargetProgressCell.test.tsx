@@ -96,7 +96,7 @@ describe('TargetProgressGroup', () => {
     expect(screen.getByText('另 1 项无数据')).toBeInTheDocument()
     expect(screen.queryByText('800 / 1000')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '展开' }))
+    await user.click(screen.getByRole('button', { name: '向右展开' }))
     const panel = screen.getByRole('dialog', { name: '目标进度' })
     expect(panel).toBeInTheDocument()
     expect(panel).toHaveTextContent('800 / 1000')
