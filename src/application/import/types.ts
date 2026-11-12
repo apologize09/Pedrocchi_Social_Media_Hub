@@ -15,7 +15,11 @@ export interface NormalizedImportRow {
   rowNumber: number
   source: Partial<Record<ImportPostField, string>>
   title?: string
+  contentGroupId?: string
+  /** Provisional group key used when expanding multi-platform rows before commit. */
+  provisionalGroupKey?: string
   platform?: Platform
+  platforms: Platform[]
   contentType?: ContentType
   status?: PostStatus
   scheduledAt?: string
@@ -30,6 +34,7 @@ export interface NormalizedImportRow {
   importKey?: string
   targetMetricKey?: MetricKey
   targetMetricValue?: number
+  targetMetrics?: Array<{ metricKey: MetricKey; metricValue: number }>
   metrics: Partial<Record<MetricKey, number>>
   issues: ImportIssue[]
   match?: {

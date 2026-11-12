@@ -231,11 +231,14 @@ export const messages = {
       subtitle: '导出当前筛选结果，或上传 CSV/XLSX 进行映射、预览与确认导入。',
       close: '关闭',
       exportTitle: '导出',
-      exportHint: '导出当前筛选视图中的内容行与最新指标。',
+      exportHint:
+        '导出与列表一致的当前筛选内容：含 contentGroupId、多平台 platforms、targetMetrics，以及各平台帖最新指标。',
+      exportSummary: '将导出 {contents} 条内容（{posts} 个平台帖）。',
       exportCsv: '导出 CSV',
       exportXlsx: '导出 XLSX',
       importTitle: '导入',
-      importHint: '支持 CSV / XLSX，单文件 ≤ 10MB、≤ 10000 行。不会执行公式或宏。',
+      importHint:
+        '支持 CSV / XLSX（≤10MB / 10000 行）。可用 platform=instagram,tiktok 或 platforms / contentGroupId / targetMetrics=views:1000;reach:500，与列表多平台内容一致。不会执行公式或宏。',
       sheet: '工作表',
       duplicateStrategy: '重复策略',
       strategySkip: '跳过匹配项',
@@ -760,11 +763,14 @@ export const messages = {
       subtitle: 'Export the current filtered view, or upload CSV/XLSX to map, preview, and confirm import.',
       close: 'Close',
       exportTitle: 'Export',
-      exportHint: 'Exports content rows and latest metrics from the current filtered view.',
+      exportHint:
+        'Exports the current filtered view like the list: contentGroupId, multi-platform platforms, targetMetrics, and latest per-platform metrics.',
+      exportSummary: 'Will export {contents} content unit(s) ({posts} platform post(s)).',
       exportCsv: 'Export CSV',
       exportXlsx: 'Export XLSX',
       importTitle: 'Import',
-      importHint: 'CSV / XLSX, max 10MB and 10,000 rows. Formulas and macros are never executed.',
+      importHint:
+        'CSV / XLSX (≤10MB / 10,000 rows). Use platform=instagram,tiktok or platforms / contentGroupId / targetMetrics=views:1000;reach:500 to match list content groups. Formulas/macros never run.',
       sheet: 'Sheet',
       duplicateStrategy: 'Duplicate strategy',
       strategySkip: 'Skip matches',

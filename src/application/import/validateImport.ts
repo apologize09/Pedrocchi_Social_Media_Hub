@@ -1,7 +1,7 @@
 import type { ColumnMapping } from '@/application/import/mapColumns'
 import { applyMapping } from '@/application/import/mapColumns'
 import type { ImportIssue, NormalizedImportRow } from '@/application/import/types'
-import type { MetricKey } from '@/domain/enums'
+import type { MetricKey, Platform } from '@/domain/enums'
 import {
   normalizeContentType,
   normalizeDate,
@@ -9,12 +9,44 @@ import {
   normalizeHttpUrl,
   normalizeMetricKey,
   normalizeNumber,
-  normalizePlatform,
+  normalizePlatformList,
   normalizeStatus,
+  parseTargetMetrics,
 } from '@/domain/import/normalize'
 
-function pushIssue(issues: ImportIssue[], level: ImportIssue['level'], message: string, field?: ImportIssue['field']) {
+function pushIssue(
+  issues: ImportIssue[],
+  level: ImportIssue['level'],
+  message: string,
+  field?: ImportIssue['field'],
+) {
   issues.push({ level, message, field })
+}
+
+function resolvePlatforms(
+  source: Partial<Record<string, string>>,
+  issues: ImportIssue[],
+): Platform[] {
+  const fromPlatform = normalizePlatformList(source.platform)
+  const fromPlatforms = normalizePlatformList(source.platforms)
+  for (const error of [...fromPlatform.errors, ...fromPlatforms.errors]) {
+    pushIssue(issues, 'error', error, 'platform')
+  }
+
+  // Prefer the platform column. A single value means one post row (platforms is informational,
+  // e.g. re-import of exported sibling rows). Multi-value platform=ig,tt expands into a group.
+  if (fromPlatform.platforms.length > 0) {
+    return fromPlatform.platforms
+  }
+  if (fromPlatforms.platforms.length > 0) {
+    return fromPlatforms.platforms
+  }
+
+  if (!source.platform?.trim() && !source.platforms?.trim()) {
+    pushIssue(issues, 'error', 'Missing platform', 'platform')
+  }
+
+  return []
 }
 
 export function normalizeImportRows(
@@ -28,6 +60,7 @@ export function normalizeImportRows(
       rowNumber: index + 2, // header is row 1
       source,
       hashtags: [],
+      platforms: [],
       metrics: {},
       issues,
     }
@@ -39,14 +72,13 @@ export function normalizeImportRows(
       normalized.title = title
     }
 
-    const platform = normalizePlatform(source.platform)
-    if (!source.platform?.trim()) {
-      pushIssue(issues, 'error', 'Missing platform', 'platform')
-    } else if (!platform) {
-      pushIssue(issues, 'error', `Unknown platform "${source.platform}"`, 'platform')
-    } else {
-      normalized.platform = platform
+    if (source.contentGroupId?.trim()) {
+      normalized.contentGroupId = source.contentGroupId.trim()
     }
+
+    const platforms = resolvePlatforms(source, issues)
+    normalized.platforms = platforms
+    normalized.platform = platforms[0]
 
     const contentType = normalizeContentType(source.contentType)
     if (contentType) {
@@ -116,6 +148,28 @@ export function normalizeImportRows(
       }
     }
 
+    const parsedTargets = parseTargetMetrics(source.targetMetrics)
+    for (const error of parsedTargets.errors) {
+      pushIssue(issues, 'error', error, 'targetMetrics')
+    }
+    for (const warning of parsedTargets.warnings) {
+      pushIssue(issues, 'warning', warning, 'targetMetrics')
+    }
+    if (parsedTargets.items.length > 0) {
+      normalized.targetMetrics = parsedTargets.items
+      if (!normalized.targetMetricKey) {
+        normalized.targetMetricKey = parsedTargets.items[0]!.metricKey
+        normalized.targetMetricValue = parsedTargets.items[0]!.metricValue
+      }
+    } else if (normalized.targetMetricKey && normalized.targetMetricValue !== undefined) {
+      normalized.targetMetrics = [
+        {
+          metricKey: normalized.targetMetricKey,
+          metricValue: normalized.targetMetricValue,
+        },
+      ]
+    }
+
     const metricFields: Array<[keyof typeof source, MetricKey]> = [
       ['metricViews', 'views'],
       ['metricReach', 'reach'],
@@ -141,4 +195,39 @@ export function normalizeImportRows(
 
     return normalized
   })
+}
+
+/**
+ * Expand one spreadsheet row with multiple platforms into sibling rows
+ * that share a provisional group key (aligned with the planner content group).
+ */
+export function expandMultiPlatformImportRows(
+  rows: NormalizedImportRow[],
+): NormalizedImportRow[] {
+  const expanded: NormalizedImportRow[] = []
+  for (const row of rows) {
+    const platforms =
+      row.platforms.length > 0 ? row.platforms : row.platform ? [row.platform] : []
+    if (platforms.length <= 1) {
+      expanded.push({
+        ...row,
+        platforms,
+        platform: platforms[0],
+      })
+      continue
+    }
+
+    const provisionalGroupKey =
+      row.contentGroupId ?? row.provisionalGroupKey ?? `row-${row.rowNumber}`
+    for (const platform of platforms) {
+      expanded.push({
+        ...row,
+        platform,
+        platforms,
+        contentGroupId: row.contentGroupId,
+        provisionalGroupKey,
+      })
+    }
+  }
+  return expanded
 }

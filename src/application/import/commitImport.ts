@@ -17,6 +17,24 @@ function buildNotes(row: NormalizedImportRow, previousNotes?: string): string | 
   return combined || undefined
 }
 
+function resolveTargets(row: NormalizedImportRow): {
+  targetMetricKey?: MetricKey
+  targetMetricValue?: number
+  targetMetrics?: Array<{ metricKey: MetricKey; metricValue: number }>
+} {
+  const targetMetrics =
+    row.targetMetrics && row.targetMetrics.length > 0
+      ? row.targetMetrics
+      : row.targetMetricKey && row.targetMetricValue !== undefined
+        ? [{ metricKey: row.targetMetricKey, metricValue: row.targetMetricValue }]
+        : undefined
+  return {
+    targetMetrics,
+    targetMetricKey: targetMetrics?.[0]?.metricKey ?? row.targetMetricKey,
+    targetMetricValue: targetMetrics?.[0]?.metricValue ?? row.targetMetricValue,
+  }
+}
+
 async function resolveCreator(
   repos: AppRepositories,
   workspaceId: string,
@@ -142,16 +160,32 @@ export async function commitImport(options: {
 
   const creatorCache = new Map<string, Creator>()
   const campaignCache = new Map<string, Campaign>()
+  const groupIdByKey = new Map<string, string>()
   let created = 0
   let updated = 0
   let skipped = 0
   const rejected: NormalizedImportRow[] = []
+
+  function resolveGroupId(row: NormalizedImportRow, forceGroup: boolean): string | undefined {
+    if (row.contentGroupId) return row.contentGroupId
+    if (!forceGroup && !row.provisionalGroupKey) return undefined
+    const key = row.provisionalGroupKey ?? row.contentGroupId
+    if (!key) return undefined
+    const existing = groupIdByKey.get(key)
+    if (existing) return existing
+    const next = createId()
+    groupIdByKey.set(key, next)
+    return next
+  }
 
   for (const row of options.rows) {
     if (row.issues.some((issue) => issue.level === 'error') || !row.title || !row.platform) {
       rejected.push(row)
       continue
     }
+
+    const targets = resolveTargets(row)
+    const forceGroup = Boolean(row.provisionalGroupKey) || (row.platforms?.length ?? 0) > 1
 
     if (row.match) {
       if (options.strategy === 'skip') {
@@ -193,8 +227,11 @@ export async function commitImport(options: {
           notes: buildNotes(row, existing.notes),
           creatorId,
           campaignId,
-          targetMetricKey: row.targetMetricKey,
-          targetMetricValue: row.targetMetricValue,
+          contentGroupId:
+            resolveGroupId(row, forceGroup) ?? existing.contentGroupId ?? row.contentGroupId,
+          targetMetricKey: targets.targetMetricKey,
+          targetMetricValue: targets.targetMetricValue,
+          targetMetrics: targets.targetMetrics,
         })
         await writeMetrics(
           options.repos,
@@ -226,6 +263,7 @@ export async function commitImport(options: {
     const post = await options.repos.posts.create({
       workspaceId: options.workspaceId,
       brandId: options.brandId,
+      contentGroupId: resolveGroupId(row, forceGroup),
       title: row.title,
       platform: row.platform,
       contentType: row.contentType ?? 'other',
@@ -240,8 +278,9 @@ export async function commitImport(options: {
       notes: buildNotes(row),
       creatorId,
       campaignId,
-      targetMetricKey: row.targetMetricKey,
-      targetMetricValue: row.targetMetricValue,
+      targetMetricKey: targets.targetMetricKey,
+      targetMetricValue: targets.targetMetricValue,
+      targetMetrics: targets.targetMetrics,
     })
     await writeMetrics(options.repos, options.workspaceId, options.brandId, post, row.metrics)
     created += 1

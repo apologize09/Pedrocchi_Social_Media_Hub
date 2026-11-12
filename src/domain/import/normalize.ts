@@ -44,6 +44,71 @@ export function normalizePlatform(raw: string | undefined): Platform | null {
   return PLATFORM_ALIASES[normalizeToken(raw)] ?? null
 }
 
+/** Split comma / Chinese comma / slash / pipe lists into platforms. */
+export function normalizePlatformList(raw: string | undefined): {
+  platforms: Platform[]
+  errors: string[]
+} {
+  if (!raw?.trim()) return { platforms: [], errors: [] }
+  const parts = raw
+    .split(/[,，;/|]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const platforms: Platform[] = []
+  const errors: string[] = []
+  for (const part of parts) {
+    const platform = normalizePlatform(part)
+    if (!platform) {
+      errors.push(`Unknown platform "${part}"`)
+      continue
+    }
+    if (!platforms.includes(platform)) platforms.push(platform)
+  }
+  return { platforms, errors }
+}
+
+/** Serialize/parse `views:1000;reach:500` target lists used by import/export. */
+export function serializeTargetMetrics(
+  items: Array<{ metricKey: MetricKey; metricValue: number }> | undefined,
+): string {
+  if (!items || items.length === 0) return ''
+  return items.map((item) => `${item.metricKey}:${item.metricValue}`).join(';')
+}
+
+export function parseTargetMetrics(raw: string | undefined): {
+  items: Array<{ metricKey: MetricKey; metricValue: number }>
+  errors: string[]
+  warnings: string[]
+} {
+  if (!raw?.trim()) return { items: [], errors: [], warnings: [] }
+  const items: Array<{ metricKey: MetricKey; metricValue: number }> = []
+  const errors: string[] = []
+  const warnings: string[] = []
+  const parts = raw
+    .split(/[;|]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  for (const part of parts) {
+    const [keyRaw, valueRaw] = part.split(':').map((token) => token.trim())
+    const metricKey = normalizeMetricKey(keyRaw)
+    const parsed = normalizeNumber(valueRaw)
+    if (!metricKey) {
+      errors.push(`Unknown target metric "${keyRaw ?? ''}"`)
+      continue
+    }
+    if ('error' in parsed) {
+      errors.push(parsed.error)
+      continue
+    }
+    if (parsed.value === null) {
+      warnings.push(`Incomplete target metric "${part}"`)
+      continue
+    }
+    items.push({ metricKey, metricValue: parsed.value })
+  }
+  return { items, errors, warnings }
+}
+
 export function normalizeStatus(raw: string | undefined): PostStatus | null {
   if (!raw?.trim()) return null
   return STATUS_ALIASES[normalizeToken(raw)] ?? null

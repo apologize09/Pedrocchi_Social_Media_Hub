@@ -1,6 +1,8 @@
 export const IMPORT_POST_FIELDS = [
   'title',
+  'contentGroupId',
   'platform',
+  'platforms',
   'contentType',
   'status',
   'scheduledAt',
@@ -15,6 +17,7 @@ export const IMPORT_POST_FIELDS = [
   'importKey',
   'targetMetricKey',
   'targetMetricValue',
+  'targetMetrics',
   'metricViews',
   'metricReach',
   'metricImpressions',
@@ -28,7 +31,16 @@ export type ImportPostField = (typeof IMPORT_POST_FIELDS)[number]
 
 export const IMPORT_FIELD_ALIASES: Record<ImportPostField, string[]> = {
   title: ['title', 'name', 'post title', '标题', '内容标题'],
+  contentGroupId: [
+    'contentgroupid',
+    'content group id',
+    'content group',
+    'group id',
+    '内容组',
+    '内容组id',
+  ],
   platform: ['platform', '渠道', '平台'],
+  platforms: ['platforms', 'platform list', '发布平台', '多平台'],
   contentType: ['contenttype', 'content type', 'type', '内容类型'],
   status: ['status', '状态'],
   scheduledAt: ['scheduledat', 'scheduled at', 'planned at', '计划时间', '排期'],
@@ -43,6 +55,7 @@ export const IMPORT_FIELD_ALIASES: Record<ImportPostField, string[]> = {
   importKey: ['importkey', 'import key', 'stable key', '导入键'],
   targetMetricKey: ['targetmetrickey', 'target metric', '目标指标'],
   targetMetricValue: ['targetmetricvalue', 'target value', '目标值'],
+  targetMetrics: ['targetmetrics', 'targets', '目标指标列表', '多目标'],
   metricViews: ['views', 'metric views', '观看'],
   metricReach: ['reach', 'metric reach', '触达'],
   metricImpressions: ['impressions', '曝光'],

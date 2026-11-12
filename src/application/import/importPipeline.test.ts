@@ -181,6 +181,52 @@ describe('import/export pipeline', () => {
     ).rejects.toThrow(/confirmation/i)
   })
 
+  it('imports multi-platform rows as one content group matching the planner list', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+
+    const csv = [
+      'title,platform,contentType,status,targetMetrics,views',
+      'Cross Post,"instagram,tiktok",reel,planned,views:1000;reach:500,42',
+    ].join('\n')
+    const workbook = parseCsvText(csv)
+    const mapping = autoMapColumns(workbook.sheets[0].headers)
+    const { expandMultiPlatformImportRows, normalizeImportRows } = await import(
+      '@/application/import/validateImport'
+    )
+    const rows = expandMultiPlatformImportRows(normalizeImportRows(workbook.sheets[0].rows, mapping))
+    expect(rows).toHaveLength(2)
+    expect(rows.map((row) => row.platform).sort()).toEqual(['instagram', 'tiktok'])
+
+    await commitImport({
+      repos,
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      rows,
+      strategy: 'skip',
+      confirmed: true,
+    })
+
+    const posts = (await repos.posts.list({ workspaceId: workspace.id })).items
+    expect(posts).toHaveLength(2)
+    expect(posts[0]?.contentGroupId).toBeTruthy()
+    expect(posts[0]?.contentGroupId).toBe(posts[1]?.contentGroupId)
+    expect(posts[0]?.targetMetrics?.map((item) => item.metricKey).sort()).toEqual([
+      'reach',
+      'views',
+    ])
+
+    const creators = await repos.creators.listByBrand(brand.id)
+    const campaigns = await repos.campaigns.listByBrand(brand.id)
+    const snapshots = await repos.metricSnapshots.listByBrand(brand.id)
+    const exported = exportPostsToCsv(posts, creators, campaigns, snapshots)
+    expect(exported).toContain('contentGroupId')
+    expect(exported).toContain('platforms')
+    expect(exported).toContain('targetMetrics')
+    expect(exported).toContain('views:1000;reach:500')
+  })
+
   it('stores metric snapshots from import without treating empty as zero', async () => {
     const db = await resetDatabaseForTests()
     const repos = createLocalRepositories(db)

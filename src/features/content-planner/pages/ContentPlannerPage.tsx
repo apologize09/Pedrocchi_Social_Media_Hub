@@ -911,7 +911,7 @@ export function ContentPlannerPage() {
           onClose={() => setImportOpen(false)}
           workspaceId={data.workspaceId}
           brandId={data.brandId}
-          exportPosts={filteredPosts}
+          exportPosts={expandContentGroups(filteredPosts, posts)}
           existingPosts={posts}
           creators={creators}
           campaigns={campaigns}

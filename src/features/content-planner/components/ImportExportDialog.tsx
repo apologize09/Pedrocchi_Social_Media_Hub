@@ -5,12 +5,16 @@ import {
   downloadBlob,
   exportPostsToCsv,
   exportPostsToXlsx,
+  summarizeExportPosts,
 } from '@/application/export/exportPosts'
 import { commitImport } from '@/application/import/commitImport'
 import { detectDuplicates } from '@/application/import/detectDuplicates'
 import { autoMapColumns, type ColumnMapping } from '@/application/import/mapColumns'
 import type { DuplicateStrategy, ImportPreview, NormalizedImportRow } from '@/application/import/types'
-import { normalizeImportRows } from '@/application/import/validateImport'
+import {
+  expandMultiPlatformImportRows,
+  normalizeImportRows,
+} from '@/application/import/validateImport'
 import { Button } from '@/components/ui/button'
 import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
 import { IMPORT_POST_FIELDS } from '@/domain/import/fields'
@@ -58,13 +62,14 @@ export function ImportExportDialog({
 
   const activeSheet = workbook?.sheets[sheetIndex]
   const previewRows = useMemo(() => rows.slice(0, 5), [rows])
+  const exportSummary = useMemo(() => summarizeExportPosts(exportPosts), [exportPosts])
 
   if (!open) return null
 
   function rebuildPreview(book: ParsedWorkbook, index: number, nextMapping: ColumnMapping) {
     const sheet = book.sheets[index]
     if (!sheet) return
-    const normalized = normalizeImportRows(sheet.rows, nextMapping)
+    const normalized = expandMultiPlatformImportRows(normalizeImportRows(sheet.rows, nextMapping))
     const withDuplicates = detectDuplicates(normalized, existingPosts)
     setRows(withDuplicates)
     setPreview({
@@ -148,10 +153,16 @@ export function ImportExportDialog({
           <section className="rounded-[var(--radius)] border border-border p-4">
             <h4 className="text-sm font-semibold text-foreground">{t.ie.exportTitle}</h4>
             <p className="mt-1 text-xs text-muted-foreground">{t.ie.exportHint}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t.ie.exportSummary
+                .replace('{contents}', String(exportSummary.contentCount))
+                .replace('{posts}', String(exportSummary.platformPostCount))}
+            </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="outline"
+                disabled={exportPosts.length === 0}
                 onClick={() => {
                   const csv = exportPostsToCsv(exportPosts, creators, campaigns, snapshots)
                   downloadBlob(
@@ -165,6 +176,7 @@ export function ImportExportDialog({
               <Button
                 size="sm"
                 variant="outline"
+                disabled={exportPosts.length === 0}
                 onClick={() => {
                   const buffer = exportPostsToXlsx(exportPosts, creators, campaigns, snapshots)
                   downloadBlob(
@@ -298,16 +310,23 @@ export function ImportExportDialog({
                         <th className="px-2 py-1">#</th>
                         <th className="px-2 py-1">title</th>
                         <th className="px-2 py-1">platform</th>
+                        <th className="px-2 py-1">group</th>
                         <th className="px-2 py-1">issues</th>
                         <th className="px-2 py-1">match</th>
                       </tr>
                     </thead>
                     <tbody>
                       {previewRows.map((row) => (
-                        <tr key={row.rowNumber} className="border-t border-border/60">
+                        <tr
+                          key={`${row.rowNumber}-${row.platform ?? 'none'}`}
+                          className="border-t border-border/60"
+                        >
                           <td className="px-2 py-1">{row.rowNumber}</td>
                           <td className="px-2 py-1">{row.title ?? '—'}</td>
                           <td className="px-2 py-1">{row.platform ?? '—'}</td>
+                          <td className="px-2 py-1">
+                            {row.contentGroupId ?? row.provisionalGroupKey ?? '—'}
+                          </td>
                           <td className="px-2 py-1">
                             {row.issues.map((issue) => issue.message).join('; ') || '—'}
                           </td>
