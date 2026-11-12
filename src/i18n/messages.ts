@@ -237,6 +237,7 @@ export const messages = {
       exportCsv: '导出 CSV',
       exportXlsx: '导出 XLSX',
       importTitle: '导入',
+      downloadTemplate: '下载导入模板',
       importHint:
         '支持 CSV / XLSX（≤10MB / 10000 行）。导出仅含 platforms；导入可用 platforms=instagram,tiktok 或 contentGroupId / targetMetrics=views:1000;reach:500。不会执行公式或宏。',
       sheet: '工作表',
@@ -769,6 +770,7 @@ export const messages = {
       exportCsv: 'Export CSV',
       exportXlsx: 'Export XLSX',
       importTitle: 'Import',
+      downloadTemplate: 'Download import template',
       importHint:
         'CSV / XLSX (≤10MB / 10,000 rows). Export keeps platforms only; import via platforms=instagram,tiktok or contentGroupId / targetMetrics=views:1000;reach:500. Formulas/macros never run.',
       sheet: 'Sheet',

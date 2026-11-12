@@ -8,6 +8,10 @@ import {
   summarizeExportPosts,
 } from '@/application/export/exportPosts'
 import { commitImport } from '@/application/import/commitImport'
+import {
+  buildImportTemplateCsv,
+  IMPORT_TEMPLATE_FILENAME,
+} from '@/application/import/importTemplate'
 import { detectDuplicates } from '@/application/import/detectDuplicates'
 import { autoMapColumns, type ColumnMapping } from '@/application/import/mapColumns'
 import type { DuplicateStrategy, ImportPreview, NormalizedImportRow } from '@/application/import/types'
@@ -195,6 +199,22 @@ export function ImportExportDialog({
           <section className="rounded-[var(--radius)] border border-border p-4">
             <h4 className="text-sm font-semibold text-foreground">{t.ie.importTitle}</h4>
             <p className="mt-1 text-xs text-muted-foreground">{t.ie.importHint}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  downloadBlob(
+                    IMPORT_TEMPLATE_FILENAME,
+                    new Blob([buildImportTemplateCsv()], {
+                      type: 'text/csv;charset=utf-8',
+                    }),
+                  )
+                }
+              >
+                {t.ie.downloadTemplate}
+              </Button>
+            </div>
             <input
               className="mt-3 block w-full text-sm"
               type="file"
