@@ -232,13 +232,13 @@ export const messages = {
       close: '关闭',
       exportTitle: '导出',
       exportHint:
-        '导出与列表一致的当前筛选内容：含 contentGroupId、多平台 platforms、targetMetrics，以及各平台帖最新指标。',
-      exportSummary: '将导出 {contents} 条内容（{posts} 个平台帖）。',
+        '按列表内容行导出（一条内容一行）：含 contentGroupId、platforms、targetMetrics；指标为同组平台合计。',
+      exportSummary: '将导出 {contents} 条内容（覆盖 {posts} 个平台帖）。',
       exportCsv: '导出 CSV',
       exportXlsx: '导出 XLSX',
       importTitle: '导入',
       importHint:
-        '支持 CSV / XLSX（≤10MB / 10000 行）。可用 platform=instagram,tiktok 或 platforms / contentGroupId / targetMetrics=views:1000;reach:500，与列表多平台内容一致。不会执行公式或宏。',
+        '支持 CSV / XLSX（≤10MB / 10000 行）。导出仅含 platforms；导入可用 platforms=instagram,tiktok 或 contentGroupId / targetMetrics=views:1000;reach:500。不会执行公式或宏。',
       sheet: '工作表',
       duplicateStrategy: '重复策略',
       strategySkip: '跳过匹配项',
@@ -764,13 +764,13 @@ export const messages = {
       close: 'Close',
       exportTitle: 'Export',
       exportHint:
-        'Exports the current filtered view like the list: contentGroupId, multi-platform platforms, targetMetrics, and latest per-platform metrics.',
-      exportSummary: 'Will export {contents} content unit(s) ({posts} platform post(s)).',
+        'Exports one row per list content unit: contentGroupId, platforms, targetMetrics; metrics are summed across platforms in the group.',
+      exportSummary: 'Will export {contents} content unit(s) covering {posts} platform post(s).',
       exportCsv: 'Export CSV',
       exportXlsx: 'Export XLSX',
       importTitle: 'Import',
       importHint:
-        'CSV / XLSX (≤10MB / 10,000 rows). Use platform=instagram,tiktok or platforms / contentGroupId / targetMetrics=views:1000;reach:500 to match list content groups. Formulas/macros never run.',
+        'CSV / XLSX (≤10MB / 10,000 rows). Export keeps platforms only; import via platforms=instagram,tiktok or contentGroupId / targetMetrics=views:1000;reach:500. Formulas/macros never run.',
       sheet: 'Sheet',
       duplicateStrategy: 'Duplicate strategy',
       strategySkip: 'Skip matches',

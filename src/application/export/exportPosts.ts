@@ -11,7 +11,6 @@ export interface ExportPostRow {
   id: string
   contentGroupId: string
   title: string
-  platform: string
   platforms: string
   contentType: string
   status: string
@@ -45,15 +44,34 @@ export function summarizeExportPosts(posts: Post[]): {
   }
 }
 
-function platformsByContentGroup(posts: Post[]): Map<string, string> {
-  const map = new Map<string, Platform[]>()
+function groupPosts(posts: Post[]): Post[][] {
+  const groups = new Map<string, Post[]>()
+  const order: string[] = []
   for (const post of posts) {
     const key = contentGroupKey(post)
-    const list = map.get(key) ?? []
-    if (!list.includes(post.platform)) list.push(post.platform)
-    map.set(key, list)
+    if (!groups.has(key)) {
+      groups.set(key, [])
+      order.push(key)
+    }
+    groups.get(key)!.push(post)
   }
-  return new Map([...map.entries()].map(([key, platforms]) => [key, platforms.join(',')]))
+  return order.map((key) => groups.get(key)!)
+}
+
+function sumMetric(
+  posts: Post[],
+  snapshotsByPost: Map<string, MetricSnapshot[]>,
+  metricKey: 'views' | 'reach' | 'engagements',
+): string {
+  let sum = 0
+  let seen = false
+  for (const post of posts) {
+    const value = latestMetricValue(snapshotsByPost.get(post.id) ?? [], metricKey)
+    if (value === null) continue
+    sum += value
+    seen = true
+  }
+  return seen ? String(sum) : ''
 }
 
 function toExportRows(
@@ -71,44 +89,43 @@ function toExportRows(
     snapshotsByPost.set(snapshot.postId, list)
   }
 
-  const platformsByGroup = platformsByContentGroup(posts)
-
-  return posts.map((post) => {
-    const postSnapshots = snapshotsByPost.get(post.id) ?? []
-    const groupKey = contentGroupKey(post)
+  return groupPosts(posts).map((group) => {
+    const primary = group[0]!
+    const platforms = [
+      ...new Set(group.map((post) => post.platform)),
+    ] as Platform[]
     const targetMetrics =
-      post.targetMetrics && post.targetMetrics.length > 0
-        ? post.targetMetrics
-        : post.targetMetricKey && post.targetMetricValue !== undefined
-          ? [{ metricKey: post.targetMetricKey, metricValue: post.targetMetricValue }]
+      primary.targetMetrics && primary.targetMetrics.length > 0
+        ? primary.targetMetrics
+        : primary.targetMetricKey && primary.targetMetricValue !== undefined
+          ? [{ metricKey: primary.targetMetricKey, metricValue: primary.targetMetricValue }]
           : undefined
     return {
-      id: post.id,
-      contentGroupId: post.contentGroupId ?? '',
-      title: post.title,
-      platform: post.platform,
-      platforms: platformsByGroup.get(groupKey) ?? post.platform,
-      contentType: post.contentType,
-      status: post.status,
-      scheduledAt: post.scheduledAt ?? '',
-      publishedAt: post.publishedAt ?? '',
-      caption: post.caption ?? '',
-      hashtags: post.hashtags.join(','),
-      postUrl: post.postUrl ?? '',
-      notes: post.notes ?? '',
-      creatorName: post.creatorId ? (creatorMap.get(post.creatorId) ?? '') : '',
-      campaignName: post.campaignId ? (campaignMap.get(post.campaignId) ?? '') : '',
-      targetMetricKey: post.targetMetricKey ?? targetMetrics?.[0]?.metricKey ?? '',
+      id: primary.id,
+      contentGroupId: primary.contentGroupId ?? '',
+      title: primary.title,
+      platforms: platforms.join(','),
+      contentType: primary.contentType,
+      status: primary.status,
+      scheduledAt: primary.scheduledAt ?? '',
+      publishedAt: primary.publishedAt ?? '',
+      caption: primary.caption ?? '',
+      hashtags: primary.hashtags.join(','),
+      postUrl: primary.postUrl ?? '',
+      notes: primary.notes ?? '',
+      creatorName: primary.creatorId ? (creatorMap.get(primary.creatorId) ?? '') : '',
+      campaignName: primary.campaignId ? (campaignMap.get(primary.campaignId) ?? '') : '',
+      targetMetricKey: primary.targetMetricKey ?? targetMetrics?.[0]?.metricKey ?? '',
       targetMetricValue:
-        post.targetMetricValue === undefined
+        primary.targetMetricValue === undefined
           ? targetMetrics?.[0]
             ? String(targetMetrics[0].metricValue)
             : ''
-          : String(post.targetMetricValue),
+          : String(primary.targetMetricValue),
       targetMetrics: serializeTargetMetrics(targetMetrics),
-      views: String(latestMetricValue(postSnapshots, 'views') ?? ''),
-      reach: String(latestMetricValue(postSnapshots, 'reach') ?? ''),
-      engagements: String(latestMetricValue(postSnapshots, 'engagements') ?? ''),
+      views: sumMetric(group, snapshotsByPost, 'views'),
+      reach: sumMetric(group, snapshotsByPost, 'reach'),
+      engagements: sumMetric(group, snapshotsByPost, 'engagements'),
     }
   })
 }

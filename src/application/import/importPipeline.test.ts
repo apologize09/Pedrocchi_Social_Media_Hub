@@ -223,8 +223,12 @@ describe('import/export pipeline', () => {
     const exported = exportPostsToCsv(posts, creators, campaigns, snapshots)
     expect(exported).toContain('contentGroupId')
     expect(exported).toContain('platforms')
+    expect(exported).not.toMatch(/(^|,)platform(,|\r|\n)/)
     expect(exported).toContain('targetMetrics')
     expect(exported).toContain('views:1000;reach:500')
+    // One content-group row, not one row per platform post.
+    expect(exported.trim().split(/\r?\n/)).toHaveLength(2)
+    expect(exported).toMatch(/instagram,tiktok|tiktok,instagram/)
   })
 
   it('stores metric snapshots from import without treating empty as zero', async () => {
