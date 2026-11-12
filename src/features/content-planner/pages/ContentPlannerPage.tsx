@@ -30,7 +30,7 @@ import {
   type CreatePostPayload,
   type SaveContentGroupPayload,
 } from '@/features/content-planner/components/PostDetailDrawer'
-import { TargetProgressCell } from '@/features/content-planner/components/TargetProgressCell'
+import { TargetProgressGroup } from '@/features/content-planner/components/TargetProgressCell'
 import {
   expandContentGroups,
   groupPlannerRows,
@@ -560,23 +560,15 @@ export function ContentPlannerPage() {
       {
         id: 'targetProgress',
         header: t.planner.columns.targetProgress,
-        cell: ({ row }) => {
-          const multi = row.original.posts.length > 1
-          return (
-            <div className="space-y-2">
-              {row.original.posts.map((post) => (
-                <TargetProgressCell
-                  key={post.id}
-                  post={post}
-                  platformLabel={multi ? labelPlatform(t, post.platform) : undefined}
-                  snapshots={snapshotsByPost.get(post.id) ?? []}
-                />
-              ))}
-            </div>
-          )
-        },
+        cell: ({ row }) => (
+          <TargetProgressGroup
+            posts={row.original.posts}
+            snapshotsByPost={snapshotsByPost}
+            showPlatformLabels={row.original.posts.length > 1}
+          />
+        ),
         enableSorting: false,
-        size: 160,
+        size: 180,
       },
       {
         id: 'actions',

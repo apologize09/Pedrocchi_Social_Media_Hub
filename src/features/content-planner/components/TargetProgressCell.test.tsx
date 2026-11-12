@@ -1,78 +1,105 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { TargetProgressCell } from '@/features/content-planner/components/TargetProgressCell'
+import type { MetricSnapshot, Post } from '@/domain/entities'
+import { TargetProgressGroup } from '@/features/content-planner/components/TargetProgressCell'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 
-describe('TargetProgressCell', () => {
+function snap(
+  postId: string,
+  metricKey: MetricSnapshot['metricKey'],
+  metricValue: number,
+): MetricSnapshot {
+  return {
+    id: `${postId}-${metricKey}`,
+    workspaceId: 'w',
+    brandId: 'b',
+    postId,
+    platform: 'instagram',
+    metricKey,
+    metricValue,
+    capturedAt: '2026-11-12T00:00:00.000Z',
+    source: 'manual',
+    createdAt: '2026-11-12T00:00:00.000Z',
+  }
+}
+
+function post(
+  partial: Partial<Post> & Pick<Post, 'id' | 'platform' | 'title'>,
+): Post {
+  return {
+    workspaceId: 'w',
+    brandId: 'b',
+    contentType: 'reel',
+    status: 'published',
+    hashtags: [],
+    assetIds: [],
+    assetLinks: [],
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    ...partial,
+  }
+}
+
+describe('TargetProgressGroup', () => {
   afterEach(() => {
     cleanup()
     localStorage.clear()
   })
 
-  it('renders every target metric for one platform with localized labels', () => {
+  it('summarizes metrics with data, hides no-data, and expands on click', async () => {
+    const user = userEvent.setup()
+    const posts = [
+      post({
+        id: 'ig',
+        platform: 'instagram',
+        title: 'IG',
+        targetMetricKey: 'views',
+        targetMetricValue: 1000,
+        targetMetrics: [
+          { metricKey: 'views', metricValue: 1000 },
+          { metricKey: 'reach', metricValue: 500 },
+          { metricKey: 'likes', metricValue: 100 },
+        ],
+      }),
+      post({
+        id: 'yt',
+        platform: 'youtube',
+        title: 'YT',
+        contentGroupId: 'g1',
+        targetMetricKey: 'views',
+        targetMetricValue: 2000,
+        targetMetrics: [{ metricKey: 'views', metricValue: 2000 }],
+      }),
+    ]
+    const snapshotsByPost = new Map<string, MetricSnapshot[]>([
+      ['ig', [snap('ig', 'views', 800), snap('ig', 'reach', 400)]],
+      ['yt', [snap('yt', 'views', 2200)]],
+    ])
+
     render(
       <LocaleProvider>
-        <TargetProgressCell
-          platformLabel="Instagram"
-          post={{
-            targetMetricKey: 'views',
-            targetMetricValue: 1000,
-            targetMetrics: [
-              { metricKey: 'views', metricValue: 1000 },
-              { metricKey: 'reach', metricValue: 500 },
-              { metricKey: 'engagements', metricValue: 100 },
-            ],
-          }}
-          snapshots={[
-            {
-              id: '1',
-              workspaceId: 'w',
-              brandId: 'b',
-              postId: 'p',
-              platform: 'instagram',
-              metricKey: 'views',
-              metricValue: 800,
-              capturedAt: '2026-11-12T00:00:00.000Z',
-              source: 'manual',
-              createdAt: '2026-11-12T00:00:00.000Z',
-            },
-            {
-              id: '2',
-              workspaceId: 'w',
-              brandId: 'b',
-              postId: 'p',
-              platform: 'instagram',
-              metricKey: 'reach',
-              metricValue: 400,
-              capturedAt: '2026-11-12T00:00:00.000Z',
-              source: 'manual',
-              createdAt: '2026-11-12T00:00:00.000Z',
-            },
-            {
-              id: '3',
-              workspaceId: 'w',
-              brandId: 'b',
-              postId: 'p',
-              platform: 'instagram',
-              metricKey: 'engagements',
-              metricValue: 50,
-              capturedAt: '2026-11-12T00:00:00.000Z',
-              source: 'manual',
-              createdAt: '2026-11-12T00:00:00.000Z',
-            },
-          ]}
+        <TargetProgressGroup
+          posts={posts}
+          snapshotsByPost={snapshotsByPost}
+          showPlatformLabels
         />
       </LocaleProvider>,
     )
 
-    expect(screen.getByText('Instagram')).toBeInTheDocument()
-    expect(screen.getByText('观看')).toBeInTheDocument()
-    expect(screen.getByText('触达')).toBeInTheDocument()
-    expect(screen.getByText('互动')).toBeInTheDocument()
-    expect(screen.queryByText('views')).not.toBeInTheDocument()
+    // Summary: chips only for metrics with data; likes (no data) hidden.
+    expect(screen.getByText(/Instagram/)).toBeInTheDocument()
+    expect(screen.getByText(/观看 80%/)).toBeInTheDocument()
+    expect(screen.getByText(/触达 80%/)).toBeInTheDocument()
+    expect(screen.queryByText(/点赞/)).not.toBeInTheDocument()
+    expect(screen.getByText('另 1 项无数据')).toBeInTheDocument()
+    expect(screen.queryByText('800 / 1000')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '展开' }))
     expect(screen.getByText('800 / 1000')).toBeInTheDocument()
     expect(screen.getByText('400 / 500')).toBeInTheDocument()
-    expect(screen.getByText('50 / 100')).toBeInTheDocument()
+    expect(screen.getByText(/点赞/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '收起' })).toBeInTheDocument()
   })
 })

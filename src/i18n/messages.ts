@@ -190,6 +190,9 @@ export const messages = {
       progress: {
         noTarget: '无目标',
         noData: '无数据',
+        expand: '展开',
+        collapse: '收起',
+        hiddenMissing: '另 {count} 项无数据',
       },
       drawer: {
         title: '内容详情',
@@ -721,6 +724,9 @@ export const messages = {
       progress: {
         noTarget: 'No target',
         noData: 'No data',
+        expand: 'Expand',
+        collapse: 'Collapse',
+        hiddenMissing: '{count} more with no data',
       },
       drawer: {
         title: 'Post details',

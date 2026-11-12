@@ -109,8 +109,8 @@ describe('Content Planner interactions', () => {
     expect(listRow).not.toBeNull()
     expect(within(listRow!).getAllByText('YouTube').length).toBeGreaterThan(0)
     expect(within(listRow!).getAllByText('Instagram').length).toBeGreaterThan(0)
-    // Target progress stacks per platform for grouped rows.
-    expect(within(listRow!).getAllByText('无目标').length).toBe(2)
+    // Grouped row collapses empty targets into a single "无目标" cell.
+    expect(within(listRow!).getByText('无目标')).toBeInTheDocument()
   })
 
   it('shows all same-platform target metrics with localized labels in the list', async () => {
@@ -168,14 +168,19 @@ describe('Content Planner interactions', () => {
       </LocaleProvider>,
     )
 
+    const user = userEvent.setup()
     const title = await screen.findByText('多指标进度')
     const row = title.closest('tr')
     expect(row).toBeTruthy()
-    expect(within(row as HTMLElement).getByText('观看')).toBeInTheDocument()
-    expect(within(row as HTMLElement).getByText('触达')).toBeInTheDocument()
+    // Collapsed summary uses localized metric labels; raw keys stay hidden.
+    expect(within(row as HTMLElement).getByText(/观看 80%/)).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByText(/触达 50%/)).toBeInTheDocument()
+    expect(within(row as HTMLElement).queryByText('800 / 1000')).not.toBeInTheDocument()
+    expect(within(row as HTMLElement).queryByText('views')).not.toBeInTheDocument()
+
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '展开' }))
     expect(within(row as HTMLElement).getByText('800 / 1000')).toBeInTheDocument()
     expect(within(row as HTMLElement).getByText('250 / 500')).toBeInTheDocument()
-    expect(within(row as HTMLElement).queryByText('views')).not.toBeInTheDocument()
   })
 
   it('saves manually entered actual metric values from the details drawer', async () => {
