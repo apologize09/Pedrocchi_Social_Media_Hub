@@ -611,7 +611,8 @@ export function ContentPlannerPage() {
           />
         ),
         enableSorting: false,
-        size: 260,
+        size: 360,
+        minSize: 340,
       },
       {
         id: 'actions',
@@ -659,6 +660,16 @@ export function ContentPlannerPage() {
     [campaigns, creators, snapshotsByPost, t],
   )
 
+  const columnSizing = useMemo<ColumnSizingState>(() => {
+    const sizing = { ...(ui.columnSizing as ColumnSizingState) }
+    const current = sizing.targetProgress
+    // Keep room for ~3 metric chips (e.g. 触达 · 曝光 · 点赞) without ellipsis.
+    if (typeof current !== 'number' || current < 360) {
+      sizing.targetProgress = 360
+    }
+    return sizing
+  }, [ui.columnSizing])
+
   const table = useReactTable({
     data: plannerRows,
     columns,
@@ -667,7 +678,7 @@ export function ContentPlannerPage() {
       rowSelection,
       columnVisibility: ui.columnVisibility as VisibilityState,
       columnOrder: ui.columnOrder as ColumnOrderState,
-      columnSizing: ui.columnSizing as ColumnSizingState,
+      columnSizing,
     },
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,

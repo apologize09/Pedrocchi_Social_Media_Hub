@@ -226,7 +226,9 @@ export function TargetProgressGroup({
           ) : (
             <span />
           )}
-          <span className="min-w-0 truncate tabular-nums text-foreground">{chips}</span>
+          <span className="min-w-0 whitespace-normal break-words tabular-nums text-foreground">
+            {chips}
+          </span>
         </div>
       )
     })
@@ -307,7 +309,7 @@ export function TargetProgressGroup({
       : null
 
   return (
-    <div ref={rootRef} className="w-full min-w-[220px] max-w-[280px]">
+    <div ref={rootRef} className="w-full min-w-[300px]">
       {withData.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t.planner.progress.noData}</p>
       ) : (
