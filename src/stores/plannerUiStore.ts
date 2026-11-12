@@ -88,7 +88,7 @@ export const usePlannerUiStore = create<PlannerUiState>()(
       setUndoPostIds: (undoPostIds) => set({ undoPostIds }),
     }),
     {
-      name: 'pedrocchi.planner-ui.v3',
+      name: 'pedrocchi.planner-ui.v4',
       partialize: (state) => ({
         savedView: state.savedView,
         columnVisibility: state.columnVisibility,
@@ -98,13 +98,14 @@ export const usePlannerUiStore = create<PlannerUiState>()(
       migrate: (persisted) => {
         const state = (persisted ?? {}) as Partial<PlannerUiState>
         const sizing = { ...(state.columnSizing ?? {}) }
-        // Ensure target progress can show ~3 metric chips (e.g. 触达 · 曝光 · 点赞).
-        if ((sizing.targetProgress ?? 0) < 380) {
-          sizing.targetProgress = 380
-        }
+        // Rebalance defaults: narrower progress, roomier caption / type / status.
+        sizing.targetProgress = 260
+        if ((sizing.caption ?? 0) < 300) sizing.caption = 300
+        if ((sizing.contentType ?? 0) < 150) sizing.contentType = 150
+        if ((sizing.status ?? 0) < 140) sizing.status = 140
         return { ...state, columnSizing: sizing }
       },
-      version: 3,
+      version: 4,
     },
   ),
 )

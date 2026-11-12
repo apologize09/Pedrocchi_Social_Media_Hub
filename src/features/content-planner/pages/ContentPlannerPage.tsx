@@ -512,7 +512,8 @@ export function ContentPlannerPage() {
             ))}
           </select>
         ),
-        size: 130,
+        size: 150,
+        minSize: 130,
       },
       {
         id: 'status',
@@ -535,7 +536,8 @@ export function ContentPlannerPage() {
             ))}
           </select>
         ),
-        size: 120,
+        size: 140,
+        minSize: 120,
       },
       {
         id: 'publishedAt',
@@ -584,7 +586,8 @@ export function ContentPlannerPage() {
             }
           />
         ),
-        size: 260,
+        size: 300,
+        minSize: 220,
       },
       {
         id: 'campaignId',
@@ -611,8 +614,8 @@ export function ContentPlannerPage() {
           />
         ),
         enableSorting: false,
-        size: 380,
-        minSize: 320,
+        size: 260,
+        minSize: 200,
       },
       {
         id: 'actions',
@@ -1073,7 +1076,7 @@ function CollapsibleCaption({
       <textarea
         autoFocus
         rows={3}
-        className="w-full max-w-[260px] rounded border border-brand bg-background px-1.5 py-1 text-xs leading-5"
+        className="w-full max-w-[300px] rounded border border-brand bg-background px-1.5 py-1 text-xs leading-5"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
@@ -1091,7 +1094,7 @@ function CollapsibleCaption({
   }
 
   return (
-    <div className="max-w-[260px]">
+    <div className="max-w-[300px]">
       <p
         className={cn(
           'whitespace-pre-wrap break-words text-xs leading-5 text-foreground',
