@@ -611,7 +611,7 @@ export function ContentPlannerPage() {
           />
         ),
         enableSorting: false,
-        size: 180,
+        size: 260,
       },
       {
         id: 'actions',

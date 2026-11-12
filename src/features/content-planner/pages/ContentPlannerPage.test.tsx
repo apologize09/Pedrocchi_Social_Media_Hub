@@ -178,9 +178,10 @@ describe('Content Planner interactions', () => {
     expect(within(row as HTMLElement).queryByText('800 / 1000')).not.toBeInTheDocument()
     expect(within(row as HTMLElement).queryByText('views')).not.toBeInTheDocument()
 
-    await user.click(within(row as HTMLElement).getByRole('button', { name: '展开' }))
-    expect(within(row as HTMLElement).getByText('800 / 1000')).toBeInTheDocument()
-    expect(within(row as HTMLElement).getByText('250 / 500')).toBeInTheDocument()
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '向右展开' }))
+    const panel = await screen.findByRole('dialog', { name: '目标进度' })
+    expect(panel).toHaveTextContent('800 / 1000')
+    expect(panel).toHaveTextContent('250 / 500')
   })
 
   it('saves manually entered actual metric values from the details drawer', async () => {
