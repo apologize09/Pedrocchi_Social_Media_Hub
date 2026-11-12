@@ -114,20 +114,38 @@ npm run format:check
 
 ## 6. Documentation map
 
+### V1.0 baseline
 - [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) — product scope, user flows, requirements, acceptance criteria.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architecture, layers, adapters, future backend.
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — entities, relationships, metric semantics, data rules.
-- [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — future V2 API contract proposal.
 - [`docs/UX_DESIGN_SYSTEM.md`](docs/UX_DESIGN_SYSTEM.md) — visual language, layout, interaction, accessibility.
 - [`docs/IMPORT_EXPORT.md`](docs/IMPORT_EXPORT.md) — import/export workflows and safety rules.
 - [`docs/ANALYTICS_METRICS.md`](docs/ANALYTICS_METRICS.md) — metric definitions and calculation rules.
 - [`docs/AI_INSIGHTS_REPORTS.md`](docs/AI_INSIGHTS_REPORTS.md) — insight schema and report design.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — staged delivery plan.
-- [`docs/QA_ACCEPTANCE.md`](docs/QA_ACCEPTANCE.md) — test strategy and release gates.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — staged delivery plan (V1 baseline).
+- [`docs/QA_ACCEPTANCE.md`](docs/QA_ACCEPTANCE.md) — V1 test strategy and Phase 0–6 status.
 - [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) — business decisions still requiring confirmation.
 - [`docs/ADR/`](docs/ADR/) — architecture decision records.
-- [`.cursor/rules/`](.cursor/rules/) — persistent project rules for Cursor.
-- [`prompts/`](prompts/) — phase-by-phase Cursor Agent prompts.
+
+### V1.5 / V2 / V3 evolution (Development Docs v1.5)
+- [`PLANNING.md`](PLANNING.md) — current Cursor execution protocol (phases 0–12).
+- [`PACKAGE_MANIFEST.json`](PACKAGE_MANIFEST.json) — docs package inventory.
+- [`docs/DEVELOPMENT_PACKAGE_README.md`](docs/DEVELOPMENT_PACKAGE_README.md) — planning pack README.
+- [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md) — V1.0 → V3.0 scope and acceptance.
+- [`docs/ARCHITECTURE_EVOLUTION.md`](docs/ARCHITECTURE_EVOLUTION.md) — local-first → SaaS → integrations.
+- [`docs/DATA_MODEL_EVOLUTION.md`](docs/DATA_MODEL_EVOLUTION.md) — tenancy / integration schema evolution.
+- [`docs/V1_5_IMPORT_EXPORT_BACKUP_REPORTS.md`](docs/V1_5_IMPORT_EXPORT_BACKUP_REPORTS.md) — V1.5 portability & PDF.
+- [`docs/V2_AUTH_MULTI_BRAND_RBAC.md`](docs/V2_AUTH_MULTI_BRAND_RBAC.md) — auth, tenancy, roles.
+- [`docs/V2_API_CONTRACT.md`](docs/V2_API_CONTRACT.md) — proposed REST API.
+- [`docs/V3_PLATFORM_INTEGRATIONS.md`](docs/V3_PLATFORM_INTEGRATIONS.md) — official API strategy.
+- [`docs/V3_AI_OPERATIONS_ANALYTICS.md`](docs/V3_AI_OPERATIONS_ANALYTICS.md) — AI ops guardrails.
+- [`docs/SECURITY_PRIVACY_COMPLIANCE.md`](docs/SECURITY_PRIVACY_COMPLIANCE.md) — security controls.
+- [`docs/QA_RELEASE_ACCEPTANCE.md`](docs/QA_RELEASE_ACCEPTANCE.md) — release test matrix.
+
+### Cursor agent assets
+- [`.cursor/rules/`](.cursor/rules/) — persistent project rules.
+- [`prompts/`](prompts/) — V1 phase prompts + V1.5/V2/V3 staged prompts.
+- [`PACKAGE_CONTENTS.md`](PACKAGE_CONTENTS.md) — full inventory of synced packages.
 
 ## 7. How to work with Cursor
 

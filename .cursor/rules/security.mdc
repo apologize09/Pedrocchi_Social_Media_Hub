@@ -1,0 +1,12 @@
+---
+description: Security and privacy rules
+alwaysApply: true
+---
+- Treat uploads and provider payloads as untrusted.
+- Enforce V2 authorization on server for every protected operation.
+- Deny by default; validate workspace and brand ownership.
+- Never log credentials, tokens or unnecessary sensitive payloads.
+- OAuth secrets are encrypted server-side only.
+- Use least privilege and explicit consent.
+- No scraping or undocumented endpoints.
+- AI insights cite evidence and limitations; users approve actions.

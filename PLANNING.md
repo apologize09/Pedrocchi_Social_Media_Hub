@@ -1,153 +1,43 @@
 # Cursor Planning — Pedrocchi Social Media Hub
 
-This file is the execution control document for Cursor Agent. It translates product intent into bounded engineering work.
-
 ## Mission
-
-Build a dependable local-first social media operations workspace. Deliver a complete V1 content-to-insight workflow before introducing backend complexity.
+Deliver V1.0 local-first core, V1.5 data portability, V2.0 team SaaS, then V3.0 official platform integrations and AI-assisted operations.
 
 ## Non-negotiable constraints
-
-- V1 has no login and no server dependency for core CRUD.
-- IndexedDB is accessed only through infrastructure repositories.
-- UI components must not import Dexie or directly access browser storage.
-- `scheduledAt` and `publishedAt` are separate.
-- Views, Reach, and Impressions are separate metrics.
-- Missing metrics are `null`, never silently converted to zero.
-- Imports are previewed and validated before writes.
-- Destructive operations are reversible where practical.
-- AI insights must include evidence, sample size, period, and caveats.
-- Never claim platform API sync or publishing exists until implemented and verified.
-- Do not add business rules or brand identity assets that the owner has not confirmed.
+1. V1.0/V1.5 remain login-free and local-first; no server required for core CRUD.
+2. UI never accesses IndexedDB directly; use application services and Repository interfaces.
+3. V2 permissions are enforced server-side, not only in the UI.
+4. `scheduledAt` and `publishedAt` are distinct.
+5. Views, Reach, Impressions and Watch Time are distinct; unknown values remain `null`.
+6. Every metric records platform, source, unit, period and retrieval time where available.
+7. Imports require parsing, mapping, validation, preview, duplicate detection and confirmation.
+8. Restore requires preview, pre-restore backup, explicit confirmation and integrity verification.
+9. OAuth secrets never enter browser storage, logs, reports or client bundles.
+10. Use official APIs only; no scraping or undocumented endpoints.
+11. Never claim live sync or auto-publishing until verified with approved credentials.
+12. AI insights include evidence, sample size, period, freshness, confidence and caveats; actions require human approval.
 
 ## Execution protocol
-
-For every phase:
-
-1. Read the relevant docs and rules.
-2. Inspect the current implementation before editing.
-3. Write a short implementation plan.
-4. Identify files to create/change.
-5. Implement the smallest coherent slice.
-6. Add/update tests.
-7. Run lint, typecheck, tests, and build.
-8. Fix failures; do not conceal or skip them.
-9. Update documentation and `docs/QA_ACCEPTANCE.md`.
-10. Report completed work, test output, limitations, and next phase.
-
-Do not proceed to the next phase if a release gate is failing without explicit approval.
+Read docs and rules; inspect the repository; report current state and gaps; propose file-level plan; implement the smallest coherent slice; add tests; run lint/typecheck/test/build; fix failures; update docs; report changed files, test results and limitations. Do not advance past a failing release gate without approval.
 
 ## Phase gates
-
 | Phase | Deliverable | Exit gate |
 |---|---|---|
-| 0 | Repo audit, app shell, design tokens, routing, tooling | App boots; lint/typecheck/build pass |
-| 1 | Domain types, Zod schemas, Dexie, migrations, repositories | Persistence and JSON backup/restore tested |
-| 2 | Content Planner CRUD and spreadsheet interactions | Core editing/filtering/bulk workflows pass |
-| 3 | CSV/XLSX import and export | Preview, validation, duplicate strategy pass |
-| 4 | Overview, Analytics, creator ranking | Metric calculations verified against fixtures |
-| 5 | Rule insights, report builder, PDF | Evidence-backed insight and readable PDF pass |
-| 6 | E2E, performance, accessibility, release docs | All release gates pass |
+| 0 | Repo audit, shell, routing, design tokens | App boots; lint/typecheck/build pass |
+| 1 | Domain, Dexie, repositories, JSON backup foundation | CRUD and backup round-trip tests pass |
+| 2 | Content Planner | Editing, filters, bulk actions and undo pass |
+| 3 | CSV/XLSX import-export | Mapping, validation, duplicate and round-trip tests pass |
+| 4 | Analytics and creator ranking | Calculations verified against fixtures |
+| 5 | AI/rule insights and PDF | Evidence and print/PDF acceptance pass |
+| 6 | V1.5 hardening | E2E, restore, browser and performance gates pass |
+| 7 | V2 API/database and migration | API-backed repository contract tests pass |
+| 8 | V2 auth, workspace, brand and RBAC | Tenant isolation and role tests pass |
+| 9 | V2 audit/collaboration operations | Audit and recovery gates pass |
+| 10 | V3 provider framework + first connector | OAuth, token security and sync reliability pass |
+| 11 | More connectors and publishing status | Per-platform compliance gates pass |
+| 12 | AI operations analysis | Grounded output and human approval pass |
 
-## Work breakdown and dependencies
-
-### Phase 0 — Foundation
-- Audit repository and existing conventions.
-- Confirm Vite/React/TypeScript setup.
-- Configure Tailwind and shadcn/ui.
-- Add router and App Shell.
-- Add design tokens and responsive navigation.
-- Add lint, formatting, typecheck, and test scripts.
-- Create placeholder routes for all planned pages.
-
-Dependency: none.
-
-### Phase 1 — Domain and persistence
-- Define platform, post status, content type, metric key enums.
-- Define Post, MetricSnapshot, Creator, Campaign, Asset, Tag, Workspace, Brand.
-- Add Zod schemas and safe parsing.
-- Add Dexie database and versioned migrations.
-- Add repository interfaces and IndexedDB adapters.
-- Add local workspace/brand bootstrap.
-- Add JSON export/import backup with schema version and confirmation.
-- Add repository and schema tests.
-
-Dependency: Phase 0.
-
-### Phase 2 — Content Planner
-- Implement post list query and pagination.
-- Implement table columns and cell editors.
-- Add keyboard interactions and save state.
-- Add search, filters, sorting, saved views.
-- Add row selection and bulk actions.
-- Add soft delete and undo.
-- Add duplication rules.
-- Add weekly summary and metric progress cell.
-- Add post detail drawer.
-
-Dependency: Phase 1.
-
-### Phase 3 — Import/export
-- Build CSV/XLSX parsing adapters.
-- Build field mapping and normalization.
-- Build validation report and row preview.
-- Build duplicate detection and import strategies.
-- Commit import in a controlled transaction/batch.
-- Export filtered rows to CSV/XLSX.
-- Test malformed files, date formats, duplicate cases, large imports.
-
-Dependency: Phase 1; UI integration depends on Phase 2.
-
-### Phase 4 — Analytics
-- Implement pure metric aggregation functions.
-- Implement date range and filter model shared across pages.
-- Build Overview KPI cards and trends.
-- Build platform/content type comparisons.
-- Build creator ranking with sample-size controls.
-- Build top posts and data coverage indicators.
-- Test null handling, date boundaries, weighted rates, and platform breakdown.
-
-Dependency: Phase 1 and useful data from Phase 2/3.
-
-### Phase 5 — Insights and reports
-- Define InsightProvider contract.
-- Implement deterministic local rule insights.
-- Define structured insight evidence and confidence.
-- Build weekly/monthly report composition.
-- Build report preview and PDF export.
-- Verify print layout and report/filter consistency.
-
-Dependency: Phase 4.
-
-### Phase 6 — Hardening
-- Add Playwright E2E coverage.
-- Test Chrome/Edge desktop and tablet behavior.
-- Verify keyboard accessibility and focus management.
-- Verify 1,000+ post table behavior and 5,000-row import handling.
-- Check backup/restore and IndexedDB migration.
-- Finalize README, deployment instructions, QA report.
-
-Dependency: all previous phases.
-
-## Definition of done
-
-A task is not complete merely because the UI renders. It is complete when:
-- TypeScript types are correct and no `any` is introduced without a documented reason.
-- Loading, empty, error, and success states are handled.
-- Validation is performed at the boundary.
-- Business calculations are pure and unit-tested.
-- No secret is embedded in client code.
-- The relevant docs are updated.
-- All applicable quality commands pass.
-
-## Cursor response format after each phase
-
-Cursor should report:
-
-1. Summary of changes.
-2. Files created/modified.
-3. Decisions made and assumptions.
-4. Tests and exact command results.
-5. Known limitations.
-6. Risks or owner decisions required.
-7. Recommended next bounded task.
+## Recommended sequence
+V1.5: freeze canonical schema/template -> CSV -> XLSX -> mapping/duplicates -> JSON backup/restore -> PDF preview/export -> hardening.
+V2: backend modular monolith -> auth -> workspace/brand tenancy -> RBAC -> migration wizard -> audit logs.
+V3: capability registry -> one approved provider -> read-only sync -> status reconciliation -> other providers -> AI analysis.
