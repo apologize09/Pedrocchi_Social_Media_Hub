@@ -611,8 +611,8 @@ export function ContentPlannerPage() {
           />
         ),
         enableSorting: false,
-        size: 400,
-        minSize: 380,
+        size: 360,
+        minSize: 340,
       },
       {
         id: 'actions',
@@ -664,8 +664,8 @@ export function ContentPlannerPage() {
     const sizing = { ...(ui.columnSizing as ColumnSizingState) }
     const current = sizing.targetProgress
     // Keep room for ~3 metric chips (e.g. 触达 · 曝光 · 点赞) without ellipsis.
-    if (typeof current !== 'number' || current < 400) {
-      sizing.targetProgress = 400
+    if (typeof current !== 'number' || current < 360) {
+      sizing.targetProgress = 360
     }
     return sizing
   }, [ui.columnSizing])

@@ -309,7 +309,7 @@ export function TargetProgressGroup({
       : null
 
   return (
-    <div ref={rootRef} className="w-full min-w-[360px]">
+    <div ref={rootRef} className="w-full min-w-[300px]">
       {withData.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t.planner.progress.noData}</p>
       ) : (
