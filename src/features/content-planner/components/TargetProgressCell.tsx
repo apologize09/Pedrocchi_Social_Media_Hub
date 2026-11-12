@@ -1,51 +1,46 @@
-import { calculateTargetProgress } from '@/domain/metrics/progress'
+import {
+  calculateTargetProgress,
+  latestMetricValue,
+  targetsOfPost,
+} from '@/domain/metrics/progress'
+import type { MetricSnapshot, Post } from '@/domain/entities'
 import type { MetricKey } from '@/domain/enums'
+import { labelMetric } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 
 interface TargetProgressCellProps {
-  targetMetricKey?: MetricKey
-  targetMetricValue?: number
-  actualValue: number | null
+  post: Pick<Post, 'targetMetricKey' | 'targetMetricValue' | 'targetMetrics'>
+  snapshots: MetricSnapshot[]
   platformLabel?: string
 }
 
-export function TargetProgressCell({
-  targetMetricKey,
+function MetricProgressRow({
+  metricKey,
   targetMetricValue,
   actualValue,
-  platformLabel,
-}: TargetProgressCellProps) {
+}: {
+  metricKey: MetricKey
+  targetMetricValue: number
+  actualValue: number | null
+}) {
   const { t } = useLocale()
-  const result = calculateTargetProgress(targetMetricKey, targetMetricValue, actualValue)
+  const result = calculateTargetProgress(metricKey, targetMetricValue, actualValue)
 
-  if (result.kind === 'no_target') {
-    return (
-      <div className="space-y-0.5">
-        {platformLabel ? (
-          <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
-        ) : null}
-        <span className="text-xs text-muted-foreground">{t.planner.progress.noTarget}</span>
-      </div>
-    )
-  }
   if (result.kind === 'no_data') {
     return (
       <div className="space-y-0.5">
-        {platformLabel ? (
-          <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
-        ) : null}
+        <p className="text-[11px] text-muted-foreground">{labelMetric(t, metricKey)}</p>
         <span className="text-xs text-muted-foreground">{t.planner.progress.noData}</span>
       </div>
     )
   }
 
+  if (result.kind !== 'progress') return null
+
   return (
     <div className="min-w-[120px] space-y-0.5">
-      {platformLabel ? (
-        <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
-      ) : null}
-      <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-muted-foreground">{targetMetricKey}</span>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{labelMetric(t, metricKey)}</span>
         <span className="font-medium tabular-nums text-foreground">
           {Math.round(result.displayPercent)}%
         </span>
@@ -59,6 +54,42 @@ export function TargetProgressCell({
           style={{ width: `${result.cappedPercent}%` }}
         />
       </div>
+    </div>
+  )
+}
+
+export function TargetProgressCell({
+  post,
+  snapshots,
+  platformLabel,
+}: TargetProgressCellProps) {
+  const { t } = useLocale()
+  const targets = targetsOfPost(post)
+
+  if (targets.length === 0) {
+    return (
+      <div className="space-y-0.5">
+        {platformLabel ? (
+          <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
+        ) : null}
+        <span className="text-xs text-muted-foreground">{t.planner.progress.noTarget}</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {platformLabel ? (
+        <p className="text-[11px] font-medium text-muted-foreground">{platformLabel}</p>
+      ) : null}
+      {targets.map((target) => (
+        <MetricProgressRow
+          key={target.metricKey}
+          metricKey={target.metricKey}
+          targetMetricValue={target.metricValue}
+          actualValue={latestMetricValue(snapshots, target.metricKey)}
+        />
+      ))}
     </div>
   )
 }

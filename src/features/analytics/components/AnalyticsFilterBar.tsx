@@ -7,7 +7,7 @@ import {
   type MetricKey,
   type Platform,
 } from '@/domain/enums'
-import { labelContentType, labelPlatform } from '@/i18n/enumLabels'
+import { labelContentType, labelMetric, labelPlatform } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 import { useAnalyticsFilterStore, type CreatorSortKey } from '@/stores/analyticsFilterStore'
 
@@ -149,7 +149,7 @@ export function AnalyticsFilterBar({
           >
             {METRIC_KEYS.map((metric) => (
               <option key={metric} value={metric}>
-                {metric}
+                {labelMetric(t, metric)}
               </option>
             ))}
           </select>

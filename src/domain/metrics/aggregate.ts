@@ -21,7 +21,7 @@ import type {
   Platform,
   WeekStartDay,
 } from '@/domain/enums'
-import { latestMetricValue } from '@/domain/metrics/progress'
+import { latestMetricValue, targetsOfPost } from '@/domain/metrics/progress'
 import { needsAttention } from '@/domain/rules/week'
 
 export type DatePreset = 'last7' | 'last30' | 'thisWeek' | 'thisMonth' | 'custom'
@@ -201,21 +201,6 @@ export function groupContentItems(posts: Post[]): ContentListItem[] {
   })
 }
 
-function targetsOf(
-  post: Post,
-): Array<{ metricKey: MetricKey; metricValue: number }> {
-  if (post.targetMetrics && post.targetMetrics.length > 0) {
-    return post.targetMetrics.filter((item) => item.metricValue > 0)
-  }
-  if (
-    post.targetMetricKey !== undefined &&
-    post.targetMetricValue !== undefined &&
-    post.targetMetricValue > 0
-  ) {
-    return [{ metricKey: post.targetMetricKey, metricValue: post.targetMetricValue }]
-  }
-  return []
-}
 
 function pct(numerator: number, denominator: number): number | null {
   if (denominator <= 0) return null
@@ -415,7 +400,7 @@ export function computeTargetAchievement(
   let actualSum = 0
   let sawPair = false
   for (const post of posts) {
-    const targets = targetsOf(post)
+    const targets = targetsOfPost(post)
     if (targets.length === 0) continue
     const snaps = snapshotsByPost.get(post.id) ?? []
     for (const target of targets) {

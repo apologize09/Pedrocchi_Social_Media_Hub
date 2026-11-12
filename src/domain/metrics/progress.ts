@@ -1,9 +1,27 @@
+import type { Post } from '@/domain/entities'
 import type { MetricKey } from '@/domain/enums'
 
 export type ProgressResult =
   | { kind: 'no_target' }
   | { kind: 'no_data' }
   | { kind: 'progress'; percent: number; displayPercent: number; cappedPercent: number }
+
+export type PostTarget = { metricKey: MetricKey; metricValue: number }
+
+/** Prefer targetMetrics[]; fall back to legacy primary target fields. */
+export function targetsOfPost(post: Pick<Post, 'targetMetricKey' | 'targetMetricValue' | 'targetMetrics'>): PostTarget[] {
+  if (post.targetMetrics && post.targetMetrics.length > 0) {
+    return post.targetMetrics.filter((item) => item.metricValue > 0)
+  }
+  if (
+    post.targetMetricKey !== undefined &&
+    post.targetMetricValue !== undefined &&
+    post.targetMetricValue > 0
+  ) {
+    return [{ metricKey: post.targetMetricKey, metricValue: post.targetMetricValue }]
+  }
+  return []
+}
 
 export function calculateTargetProgress(
   targetMetricKey: MetricKey | undefined,

@@ -24,7 +24,6 @@ import {
   type Platform,
   type PostStatus,
 } from '@/domain/enums'
-import { latestMetricValue } from '@/domain/metrics/progress'
 import { ImportExportDialog } from '@/features/content-planner/components/ImportExportDialog'
 import {
   PostDetailDrawer,
@@ -568,13 +567,9 @@ export function ContentPlannerPage() {
               {row.original.posts.map((post) => (
                 <TargetProgressCell
                   key={post.id}
+                  post={post}
                   platformLabel={multi ? labelPlatform(t, post.platform) : undefined}
-                  targetMetricKey={post.targetMetricKey}
-                  targetMetricValue={post.targetMetricValue}
-                  actualValue={latestMetricValue(
-                    snapshotsByPost.get(post.id) ?? [],
-                    post.targetMetricKey,
-                  )}
+                  snapshots={snapshotsByPost.get(post.id) ?? []}
                 />
               ))}
             </div>

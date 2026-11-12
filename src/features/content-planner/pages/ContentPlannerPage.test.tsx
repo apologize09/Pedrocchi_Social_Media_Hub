@@ -113,6 +113,71 @@ describe('Content Planner interactions', () => {
     expect(within(listRow!).getAllByText('无目标').length).toBe(2)
   })
 
+  it('shows all same-platform target metrics with localized labels in the list', async () => {
+    const repos = getLocalRepositories()
+    const boot = await bootstrapLocalWorkspace(repos)
+    const now = new Date().toISOString()
+    const post = await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      title: '多指标进度',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'published',
+      publishedAt: now,
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+      targetMetricKey: 'views',
+      targetMetricValue: 1000,
+      targetMetrics: [
+        { metricKey: 'views', metricValue: 1000 },
+        { metricKey: 'reach', metricValue: 500 },
+      ],
+    })
+    await repos.metricSnapshots.create({
+      id: `${post.id}-views`,
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      postId: post.id,
+      platform: 'instagram',
+      metricKey: 'views',
+      metricValue: 800,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
+    await repos.metricSnapshots.create({
+      id: `${post.id}-reach`,
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      postId: post.id,
+      platform: 'instagram',
+      metricKey: 'reach',
+      metricValue: 250,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/content-planner']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    const title = await screen.findByText('多指标进度')
+    const row = title.closest('tr')
+    expect(row).toBeTruthy()
+    expect(within(row as HTMLElement).getByText('观看')).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByText('触达')).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByText('800 / 1000')).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByText('250 / 500')).toBeInTheDocument()
+    expect(within(row as HTMLElement).queryByText('views')).not.toBeInTheDocument()
+  })
+
   it('saves manually entered actual metric values from the details drawer', async () => {
     const user = userEvent.setup()
     const repos = getLocalRepositories()
