@@ -96,14 +96,24 @@ export const usePlannerUiStore = create<PlannerUiState>()(
         columnSizing: state.columnSizing,
       }),
       migrate: (persisted) => {
-        const state = (persisted ?? {}) as Partial<PlannerUiState>
+        const state = (persisted ?? {}) as {
+          savedView?: PlannerUiState['savedView']
+          columnVisibility?: Record<string, boolean>
+          columnOrder?: string[]
+          columnSizing?: Record<string, number>
+        }
         const sizing = { ...(state.columnSizing ?? {}) }
         // Rebalance defaults: narrower progress, roomier caption / type / status.
         sizing.targetProgress = 260
         if ((sizing.caption ?? 0) < 300) sizing.caption = 300
         if ((sizing.contentType ?? 0) < 150) sizing.contentType = 150
         if ((sizing.status ?? 0) < 140) sizing.status = 140
-        return { ...state, columnSizing: sizing }
+        return {
+          savedView: state.savedView ?? 'all',
+          columnVisibility: state.columnVisibility ?? defaultVisibility,
+          columnOrder: state.columnOrder ?? defaultOrder,
+          columnSizing: sizing,
+        }
       },
       version: 4,
     },

@@ -72,20 +72,30 @@ Use current stable compatible releases and commit the lockfile. Do not use float
 
 ## 5. Quick start
 
-Phase 0 foundation is in place (app shell, routing, design tokens, tooling). Later phases add persistence and product features.
+V1 local-first workspace (Phases 0–6) runs entirely in the browser with IndexedDB. No login or backend is required.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Quality scripts:
+Open `http://127.0.0.1:5173/`. Data stays in this browser profile — export JSON backups from **Settings** regularly.
+
+### Quality / release commands
 
 ```bash
 npm run lint
 npm run typecheck
 npm run test
 npm run build
+npm run test:e2e          # Playwright Chromium desktop (builds + preview)
+npm run test:e2e:tablet   # Playwright tablet viewport
+```
+
+First-time Playwright browsers:
+
+```bash
+npx playwright install chromium
 ```
 
 Optional formatting:
@@ -94,6 +104,13 @@ Optional formatting:
 npm run format
 npm run format:check
 ```
+
+### Deployment notes (static hosting)
+
+1. `npm run build` produces `dist/`.
+2. Serve `dist/` as a static site (any CDN / nginx / object storage with SPA fallback to `index.html`).
+3. Persistence is **device-local IndexedDB** — not shared across users or machines. Pair with Settings → JSON backup/restore for migration.
+4. Do not embed API secrets in the frontend bundle. V1 has no remote API keys.
 
 ## 6. Documentation map
 

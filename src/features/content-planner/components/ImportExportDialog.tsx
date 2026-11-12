@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { getLocalRepositories } from '@/app/services'
 import {
@@ -24,6 +24,8 @@ import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
 import { IMPORT_POST_FIELDS } from '@/domain/import/fields'
 import { parseImportFile, type ParsedWorkbook } from '@/infrastructure/importers/parseTabular'
 import { useLocale } from '@/i18n/useLocale'
+import { useEscapeKey } from '@/lib/useEscapeKey'
+import { useFocusTrap } from '@/lib/useFocusTrap'
 
 interface ImportExportDialogProps {
   open: boolean
@@ -53,6 +55,7 @@ export function ImportExportDialog({
   onImported,
 }: ImportExportDialogProps) {
   const { t } = useLocale()
+  const panelRef = useRef<HTMLDivElement>(null)
   const [workbook, setWorkbook] = useState<ParsedWorkbook | null>(null)
   const [sheetIndex, setSheetIndex] = useState(0)
   const [mapping, setMapping] = useState<ColumnMapping>({})
@@ -63,6 +66,9 @@ export function ImportExportDialog({
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [rejectedCsv, setRejectedCsv] = useState<string | null>(null)
+
+  useFocusTrap(open, panelRef)
+  useEscapeKey(open, onClose)
 
   const activeSheet = workbook?.sheets[sheetIndex]
   const previewRows = useMemo(() => rows.slice(0, 5), [rows])
@@ -138,10 +144,19 @@ export function ImportExportDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button type="button" className="absolute inset-0 bg-foreground/30" onClick={onClose} />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.ie.title}
-        className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[var(--radius)] border border-border bg-surface p-5 shadow-xl"
+        tabIndex={-1}
+        className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[var(--radius)] border border-border bg-surface p-5 shadow-xl outline-none"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose()
+          }
+        }}
       >
         <div className="flex items-start justify-between gap-3">
           <div>

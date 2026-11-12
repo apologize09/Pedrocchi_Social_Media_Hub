@@ -1,5 +1,5 @@
 import { format, parseISO } from 'date-fns'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
@@ -23,6 +23,8 @@ import {
   labelStatus,
 } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
+import { useEscapeKey } from '@/lib/useEscapeKey'
+import { useFocusTrap } from '@/lib/useFocusTrap'
 import { cn } from '@/lib/utils'
 
 export type { PlatformTargetDraft }
@@ -229,6 +231,7 @@ function PostDetailDrawerForm({
   onSave: (payload: SaveContentGroupPayload) => Promise<void>
 }) {
   const { t } = useLocale()
+  const panelRef = useRef<HTMLElement>(null)
   const [draft, setDraft] = useState<PostFormDraft>(() =>
     mode === 'edit' && post
       ? draftFromPost(post, groupPosts, snapshotsByPost)
@@ -236,6 +239,9 @@ function PostDetailDrawerForm({
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useFocusTrap(true, panelRef)
+  useEscapeKey(true, onClose)
 
   const activePlatforms = useMemo(() => draft.platforms, [draft.platforms])
   const canSubmit = draft.title.trim().length > 0 && draft.platforms.length > 0
@@ -374,6 +380,7 @@ function PostDetailDrawerForm({
         onClick={onClose}
       />
       <aside
+        ref={panelRef}
         className={cn(
           'relative z-10 flex h-full w-full max-w-xl flex-col border-l border-border bg-surface shadow-xl',
         )}

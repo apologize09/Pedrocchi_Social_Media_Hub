@@ -82,30 +82,30 @@ No critical failure may be waived silently. Record any approved exception.
 ## 7. Release checklist
 
 ### Product
-- [ ] All P0 requirements complete.
+- [x] All P0 requirements complete (Phases 0–5 delivered on feature branch).
 - [x] Empty state and demo data are distinct (`[demo]` marker + Settings loader).
-- [ ] No login or backend dependency required.
-- [ ] Data backup warning is visible.
+- [x] No login or backend dependency required.
+- [x] Data backup warning is visible (Settings + sidebar footer).
 
 ### Data correctness
-- [ ] Views/Reach/Impressions separate.
-- [ ] Null semantics respected.
-- [ ] Metric formulas tested.
-- [ ] Timezone and week start documented.
-- [ ] Import does not silently overwrite.
+- [x] Views/Reach/Impressions separate.
+- [x] Null semantics respected.
+- [x] Metric formulas tested.
+- [x] Timezone and week start documented (provisional UTC / Monday; see OPEN_QUESTIONS).
+- [x] Import does not silently overwrite (preview + strategy + confirm).
 
 ### Engineering
-- [ ] Lint passes.
-- [ ] Typecheck passes.
-- [ ] Unit/component tests pass.
-- [ ] E2E passes.
-- [ ] Production build passes.
-- [ ] No API secrets in frontend bundle.
+- [x] Lint passes.
+- [x] Typecheck passes.
+- [x] Unit/component tests pass.
+- [x] E2E passes (`npm run test:e2e`).
+- [x] Production build passes.
+- [x] No API secrets in frontend bundle.
 
 ### Reporting
-- [ ] PDF has period and generated time.
-- [ ] PDF includes metric definitions and caveats.
-- [ ] Report matches active filters.
+- [x] PDF has period and generated time.
+- [x] PDF includes metric definitions and caveats.
+- [x] Report matches active filters.
 
 ## 8. Phase status
 
@@ -153,3 +153,13 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Weekly / monthly / custom report composition with 10 sections matching filters.
 - [x] On-screen report preview before export.
 - [x] PDF export via browser print (A4 landscape print CSS); export matches current filters.
+
+### Phase 6 — Hardening / release
+- [x] Playwright installed with `npm run test:e2e` (desktop Chromium) and `npm run test:e2e:tablet`.
+- [x] Critical-path E2E: boot + skip link, create post persistence, import/export Escape dismiss, demo + reports.
+- [x] Skip link to `#main-content`; dialog/drawer Escape + focus trap (planner drawer, import/export).
+- [x] Import limit unit tests (10MB / 10,000 rows).
+- [x] Perf smoke: 1,000-post list/group and 5,000-row CSV normalize budgets.
+- [x] IndexedDB schema v1 open/reopen smoke (migration baseline).
+- [x] README deployment / quality commands updated for E2E.
+- Note: Full Chrome/Edge manual matrix and remaining E2E paths (duplicate/undo/KPI/PDF/backup round-trip UI) remain recommended before production cutover.

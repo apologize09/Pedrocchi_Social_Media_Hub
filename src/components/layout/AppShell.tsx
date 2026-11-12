@@ -14,6 +14,12 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background text-foreground lg:flex">
+      <a
+        href="#main-content"
+        className="sr-only"
+      >
+        {t.skipToContent}
+      </a>
       <div
         className={cn(
           'fixed inset-0 z-30 bg-foreground/20 transition-opacity lg:hidden',
@@ -32,7 +38,7 @@ export function AppShell() {
           brandName={bootstrap.data?.brand.name}
           bootstrapStatus={bootstrap.status}
         />
-        <main className="flex-1 px-4 py-6 sm:px-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-6 sm:px-6 outline-none">
           {bootstrap.status === 'error' && (
             <p className="mb-4 text-sm text-danger">
               {t.bootstrapError}: {bootstrap.error}

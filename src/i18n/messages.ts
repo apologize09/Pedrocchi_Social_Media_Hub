@@ -6,6 +6,7 @@ export const messages = {
     appName: '社交媒体中枢',
     navAria: '主导航',
     primaryAria: '主导航区域',
+    skipToContent: '跳到主要内容',
     nav: {
       overview: '总览',
       contentPlanner: '内容规划',
@@ -543,6 +544,7 @@ export const messages = {
     appName: 'Social Media Hub',
     navAria: 'Main',
     primaryAria: 'Primary',
+    skipToContent: 'Skip to main content',
     nav: {
       overview: 'Overview',
       contentPlanner: 'Content Planner',

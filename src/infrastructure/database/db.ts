@@ -58,3 +58,11 @@ export async function resetDatabaseForTests(name = DB_NAME): Promise<PedrocchiDa
   await Dexie.delete(name)
   return getDatabase(name)
 }
+
+/** Close the singleton connection without deleting IndexedDB data (test reopen). */
+export function closeDatabaseForTests(): void {
+  if (dbSingleton) {
+    dbSingleton.close()
+    dbSingleton = null
+  }
+}
