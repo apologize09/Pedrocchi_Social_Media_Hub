@@ -201,8 +201,6 @@ export function TargetProgressGroup({
     return <span className="text-xs text-muted-foreground">{t.planner.progress.noTarget}</span>
   }
 
-  const platformLabelWidth = showPlatformLabels ? '4.75rem' : '0px'
-
   const summaryRows = platformOrder
     .map((platform) => {
       const items = summaryByPlatform.get(platform)
@@ -216,17 +214,14 @@ export function TargetProgressGroup({
       return (
         <div
           key={platform}
-          className="grid items-baseline gap-x-2 text-xs leading-snug"
-          style={{ gridTemplateColumns: `${platformLabelWidth} minmax(0, 1fr)` }}
+          className="flex items-baseline gap-x-2 text-xs leading-snug"
         >
           {showPlatformLabels ? (
-            <span className="truncate font-medium text-muted-foreground">
+            <span className="w-[4.75rem] shrink-0 font-medium text-muted-foreground">
               {labelPlatform(t, platform)}
             </span>
-          ) : (
-            <span />
-          )}
-          <span className="min-w-0 truncate tabular-nums text-foreground">{chips}</span>
+          ) : null}
+          <span className="whitespace-nowrap tabular-nums text-foreground">{chips}</span>
         </div>
       )
     })
@@ -307,7 +302,7 @@ export function TargetProgressGroup({
       : null
 
   return (
-    <div ref={rootRef} className="w-full min-w-[220px] max-w-[280px]">
+    <div ref={rootRef} className="w-full min-w-[320px]">
       {withData.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t.planner.progress.noData}</p>
       ) : (

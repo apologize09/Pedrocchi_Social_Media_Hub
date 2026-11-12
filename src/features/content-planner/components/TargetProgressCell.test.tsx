@@ -48,6 +48,48 @@ describe('TargetProgressGroup', () => {
     localStorage.clear()
   })
 
+  it('shows three metric chips in the collapsed summary without ellipsis', () => {
+    const posts = [
+      post({
+        id: 'ig',
+        platform: 'instagram',
+        title: 'IG',
+        targetMetricKey: 'reach',
+        targetMetricValue: 1000,
+        targetMetrics: [
+          { metricKey: 'reach', metricValue: 1000 },
+          { metricKey: 'impressions', metricValue: 2000 },
+          { metricKey: 'likes', metricValue: 100 },
+        ],
+      }),
+    ]
+    const snapshotsByPost = new Map<string, MetricSnapshot[]>([
+      [
+        'ig',
+        [
+          snap('ig', 'reach', 100),
+          snap('ig', 'impressions', 400),
+          snap('ig', 'likes', 30),
+        ],
+      ],
+    ])
+
+    render(
+      <LocaleProvider>
+        <TargetProgressGroup
+          posts={posts}
+          snapshotsByPost={snapshotsByPost}
+          showPlatformLabels={false}
+        />
+      </LocaleProvider>,
+    )
+
+    expect(
+      screen.getByText('触达 10% · 曝光 20% · 点赞 30%'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/\.\.\./)).not.toBeInTheDocument()
+  })
+
   it('summarizes metrics with data, hides no-data, and expands on click', async () => {
     const user = userEvent.setup()
     const posts = [
@@ -96,7 +138,7 @@ describe('TargetProgressGroup', () => {
     expect(screen.getByText('另 1 项无数据')).toBeInTheDocument()
     expect(screen.queryByText('800 / 1000')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '向右展开' }))
+    await user.click(screen.getByRole('button', { name: '展开' }))
     const panel = screen.getByRole('dialog', { name: '目标进度' })
     expect(panel).toBeInTheDocument()
     expect(panel).toHaveTextContent('800 / 1000')
