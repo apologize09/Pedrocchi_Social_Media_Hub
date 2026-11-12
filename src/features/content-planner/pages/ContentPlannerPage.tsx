@@ -30,6 +30,7 @@ import {
   type CreatePostPayload,
   type SaveContentGroupPayload,
 } from '@/features/content-planner/components/PostDetailDrawer'
+import { PlatformMultiSelectCell } from '@/features/content-planner/components/PlatformMultiSelectCell'
 import { TargetProgressGroup } from '@/features/content-planner/components/TargetProgressCell'
 import {
   expandContentGroups,
@@ -143,11 +144,16 @@ export function ContentPlannerPage() {
     return rowIds.flatMap((rowId) => byRowId.get(rowId)?.posts.map((post) => post.id) ?? [])
   }
 
-  async function persistPatch(postId: string, patch: Partial<Post>) {
+  async function persistRowPatch(row: PlannerRow, patch: Partial<Post>) {
     ui.setSaveState('saving')
     try {
       const repos = getLocalRepositories()
-      await repos.posts.update(postId, patch)
+      const ids = row.posts.map((post) => post.id)
+      if (ids.length === 1) {
+        await repos.posts.update(ids[0]!, patch)
+      } else {
+        await repos.posts.bulkUpdate(ids, patch)
+      }
       ui.setSaveState('saved')
       await data.refresh()
       window.setTimeout(() => {
@@ -160,16 +166,73 @@ export function ContentPlannerPage() {
     }
   }
 
-  async function persistRowPatch(row: PlannerRow, patch: Partial<Post>) {
+  /** Sync list-row platforms (add/remove sibling posts) like the detail drawer. */
+  async function syncRowPlatforms(row: PlannerRow, platforms: Platform[]) {
+    if (platforms.length === 0) return
     ui.setSaveState('saving')
     try {
       const repos = getLocalRepositories()
-      const ids = row.posts.map((post) => post.id)
-      if (ids.length === 1) {
-        await repos.posts.update(ids[0]!, patch)
-      } else {
-        await repos.posts.bulkUpdate(ids, patch)
+      const selected = new Set(platforms)
+      const existingByPlatform = new Map(
+        row.posts.map((post) => [post.platform, post] as const),
+      )
+
+      if (row.posts.length === 1 && platforms.length === 1) {
+        const only = platforms[0]!
+        if (only !== row.primary.platform) {
+          await repos.posts.update(row.primary.id, { platform: only })
+        }
+        ui.setSaveState('saved')
+        await data.refresh()
+        window.setTimeout(() => {
+          if (usePlannerUiStore.getState().saveState === 'saved') {
+            ui.setSaveState('idle')
+          }
+        }, 1200)
+        return
       }
+
+      const needsGroup = platforms.length > 1 || row.posts.length > 1
+      const contentGroupId =
+        row.primary.contentGroupId ?? (needsGroup ? createId() : undefined)
+      const template = row.primary
+
+      for (const platform of platforms) {
+        const existing = existingByPlatform.get(platform)
+        if (existing) {
+          if (contentGroupId && existing.contentGroupId !== contentGroupId) {
+            await repos.posts.update(existing.id, { contentGroupId })
+          }
+          continue
+        }
+        await repos.posts.create({
+          workspaceId: template.workspaceId,
+          brandId: template.brandId,
+          contentGroupId,
+          title: template.title,
+          platform,
+          contentType: template.contentType,
+          status: template.status,
+          scheduledAt: template.scheduledAt,
+          publishedAt: template.publishedAt,
+          caption: template.caption,
+          hashtags: [...template.hashtags],
+          assetIds: [],
+          assetLinks: [],
+          postUrl: template.postUrl,
+          notes: template.notes,
+          creatorId: template.creatorId,
+          campaignId: template.campaignId,
+        })
+      }
+
+      const toDelete = row.posts
+        .filter((post) => !selected.has(post.platform))
+        .map((post) => post.id)
+      if (toDelete.length > 0) {
+        await repos.posts.softDelete(toDelete)
+      }
+
       ui.setSaveState('saved')
       await data.refresh()
       window.setTimeout(() => {
@@ -420,32 +483,12 @@ export function ContentPlannerPage() {
         id: 'platform',
         accessorFn: (row) => row.posts.map((post) => post.platform).join(','),
         header: t.planner.columns.platform,
-        cell: ({ row }) =>
-          row.original.posts.length === 1 ? (
-            <select
-              className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-              value={row.original.primary.platform}
-              onChange={(event) =>
-                void persistPatch(row.original.primary.id, {
-                  platform: event.target.value as Platform,
-                })
-              }
-            >
-              {PLATFORMS.map((platform) => (
-                <option key={platform} value={platform}>
-                  {labelPlatform(t, platform)}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <ul className="space-y-1">
-              {row.original.posts.map((post) => (
-                <li key={post.id} className="text-xs leading-tight text-foreground">
-                  {labelPlatform(t, post.platform)}
-                </li>
-              ))}
-            </ul>
-          ),
+        cell: ({ row }) => (
+          <PlatformMultiSelectCell
+            platforms={row.original.posts.map((post) => post.platform)}
+            onCommit={(platforms) => void syncRowPlatforms(row.original, platforms)}
+          />
+        ),
         size: 120,
       },
       {

@@ -240,6 +240,53 @@ describe('Content Planner interactions', () => {
     )
   })
 
+  it('edits platforms from the list via double-click multi-select', async () => {
+    const user = userEvent.setup()
+    const repos = getLocalRepositories()
+    const boot = await bootstrapLocalWorkspace(repos)
+    await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      title: '双击改平台',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'planned',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/content-planner']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    const title = await screen.findByText('双击改平台')
+    const row = title.closest('tr')
+    expect(row).toBeTruthy()
+    const platformButton = within(row as HTMLElement).getByRole('button', {
+      name: /双击编辑平台/,
+    })
+    await user.dblClick(platformButton)
+    await user.click(within(row as HTMLElement).getByRole('checkbox', { name: 'YouTube' }))
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '完成' }))
+
+    await waitFor(async () => {
+      const after = await repos.posts.list({
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        pageSize: 20,
+      })
+      const siblings = after.items.filter((item) => item.title === '双击改平台')
+      expect(siblings.map((item) => item.platform).sort()).toEqual(['instagram', 'youtube'])
+      expect(new Set(siblings.map((item) => item.contentGroupId)).size).toBe(1)
+      expect(siblings[0]!.contentGroupId).toBeTruthy()
+    })
+  })
+
   it('opens the import/export dialog from the planner', async () => {
     const user = userEvent.setup()
     await bootstrapLocalWorkspace(getLocalRepositories())

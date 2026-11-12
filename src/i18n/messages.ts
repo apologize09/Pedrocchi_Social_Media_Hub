@@ -194,6 +194,10 @@ export const messages = {
         collapse: '收起',
         hiddenMissing: '另 {count} 项无数据',
       },
+      platformCell: {
+        doubleClickHint: '双击编辑平台',
+        done: '完成',
+      },
       drawer: {
         title: '内容详情',
         createTitle: '新增内容',
@@ -727,6 +731,10 @@ export const messages = {
         expand: 'Expand',
         collapse: 'Collapse',
         hiddenMissing: '{count} more with no data',
+      },
+      platformCell: {
+        doubleClickHint: 'Double-click to edit platforms',
+        done: 'Done',
       },
       drawer: {
         title: 'Post details',
