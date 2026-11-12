@@ -40,20 +40,20 @@ export function PlatformMultiSelectCell({
     if (!editing) setDraft(sortPlatforms(platforms))
   }, [platforms, editing])
 
+  function finish(nextDraft: Platform[] = draft) {
+    const next = sortPlatforms(nextDraft)
+    setEditing(false)
+    if (!samePlatformSet(next, platforms)) {
+      void onCommit(next)
+    }
+  }
+
   useEffect(() => {
     if (!editing) return
 
-    function commitAndClose() {
-      setEditing(false)
-      const next = sortPlatforms(draft)
-      if (!samePlatformSet(next, platforms)) {
-        void onCommit(next)
-      }
-    }
-
     function onPointerDown(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
-        commitAndClose()
+        finish()
       }
     }
 
@@ -64,16 +64,18 @@ export function PlatformMultiSelectCell({
       }
       if (event.key === 'Enter') {
         event.preventDefault()
-        commitAndClose()
+        finish()
       }
     }
 
-    document.addEventListener('mousedown', onPointerDown)
+    // Capture phase so we close before underlying cells see the event.
+    document.addEventListener('mousedown', onPointerDown, true)
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('mousedown', onPointerDown, true)
       document.removeEventListener('keydown', onKeyDown)
     }
+    // finish closes over latest draft/platforms via render; rebind when they change.
   }, [editing, draft, platforms, onCommit])
 
   function toggle(platform: Platform) {
@@ -126,6 +128,9 @@ export function PlatformMultiSelectCell({
         )}
         role="group"
         aria-labelledby={listId}
+        onMouseDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
       >
         <p id={listId} className="mb-1.5 text-[11px] text-muted-foreground">
           {t.planner.drawer.platforms}
@@ -148,12 +153,12 @@ export function PlatformMultiSelectCell({
         <button
           type="button"
           className="mt-2 text-[11px] font-medium text-brand hover:underline"
-          onClick={() => {
-            setEditing(false)
-            const next = sortPlatforms(draft)
-            if (!samePlatformSet(next, platforms)) {
-              void onCommit(next)
-            }
+          onMouseDown={(event) => {
+            // Close on mousedown + preventDefault so the leftover click
+            // cannot fall through onto the platform cell under the popover.
+            event.preventDefault()
+            event.stopPropagation()
+            finish()
           }}
         >
           {t.planner.platformCell.done}
