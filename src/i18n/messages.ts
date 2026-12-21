@@ -30,6 +30,7 @@ export const messages = {
     phase0Body: '业务数据与持久化尚未接入。',
     loadingWorkspace: '正在初始化本地工作区…',
     bootstrapError: '本地工作区初始化失败',
+    demoBanner: '当前显示带 [demo] 标记的演示数据，仅用于预览，不是真实运营数据。',
     pages: {
       overview: {
         title: '总览',
@@ -86,7 +87,7 @@ export const messages = {
       counts: '记录数量',
       demoSection: '演示数据',
       demoWarning:
-        '将写入带 [demo] 标记的创作者、活动、帖子与指标，仅用于预览总览/分析。不会自动覆盖已有演示数据。',
+        '空工作区打开时会自动写入带 [demo] 标记的创作者、活动、帖子与指标。也可在此手动加载；已有演示数据不会被覆盖。',
       loadDemo: '加载演示数据',
       confirmLoadDemo: '确认加载演示数据？标题与备注会带 [demo] 标记。',
       demoLoaded: '演示数据已加载',
@@ -568,6 +569,7 @@ export const messages = {
     phase0Body: 'No business data or persistence is wired yet.',
     loadingWorkspace: 'Initializing local workspace…',
     bootstrapError: 'Failed to initialize local workspace',
+    demoBanner: 'Showing [demo]-tagged sample data for preview. This is not live operations data.',
     pages: {
       overview: {
         title: 'Overview',
@@ -625,7 +627,7 @@ export const messages = {
       counts: 'Record counts',
       demoSection: 'Demo data',
       demoWarning:
-        'Adds [demo]-tagged creators, campaigns, posts, and metrics for Overview/Analytics preview. Existing demo data is not overwritten automatically.',
+        'An empty workspace is seeded with [demo]-tagged creators, campaigns, posts, and metrics on first open. You can also load them here; existing demo data is not overwritten.',
       loadDemo: 'Load demo data',
       confirmLoadDemo: 'Load demo data? Titles and notes will be marked with [demo].',
       demoLoaded: 'Demo data loaded',

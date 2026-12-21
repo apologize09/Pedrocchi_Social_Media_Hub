@@ -44,6 +44,14 @@ export function AppShell() {
               {t.bootstrapError}: {bootstrap.error}
             </p>
           )}
+          {bootstrap.status === 'ready' && bootstrap.data?.hasDemoData ? (
+            <p
+              role="status"
+              className="mb-4 rounded-[var(--radius)] border border-border bg-surface px-3 py-2 text-sm text-muted-foreground"
+            >
+              {t.demoBanner}
+            </p>
+          ) : null}
           <Outlet />
         </main>
       </div>

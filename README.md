@@ -79,7 +79,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/`. Data stays in this browser profile — export JSON backups from **Settings** regularly.
+Open `http://127.0.0.1:5173/`. An empty local workspace is seeded with labeled `[demo]` sample data so Overview and Analytics can be previewed immediately. Data stays in this browser profile — export JSON backups from **Settings** regularly.
 
 ### Quality / release commands
 
