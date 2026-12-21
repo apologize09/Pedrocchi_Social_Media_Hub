@@ -1,11 +1,12 @@
 import type { AppRepositories } from '@/application/ports'
 import type { Brand, Workspace } from '@/domain/entities'
 import { createId, nowIso } from '@/domain/ids'
+import { DEFAULT_TIMEZONE } from '@/domain/time/zoned'
 
 export const DEFAULT_WORKSPACE_NAME = 'Pedrocchi Local Workspace'
 export const DEFAULT_BRAND_NAME = 'Pedrocchi'
 /** Provisional default until OQ-02 is confirmed. */
-export const DEFAULT_TIMEZONE = 'UTC'
+export { DEFAULT_TIMEZONE }
 /** Provisional default Monday until OQ-03 is confirmed. */
 export const DEFAULT_WEEK_START_DAY = 1 as const
 

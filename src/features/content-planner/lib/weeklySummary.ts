@@ -35,14 +35,15 @@ export function buildWeeklySummary(
   snapshots: MetricSnapshot[],
   weekStartDay: WeekStartDay,
   reference = new Date(),
+  timeZone = 'UTC',
 ): WeeklySummary {
   const planned = posts.filter((post) =>
-    isInCurrentWeek(post.scheduledAt, reference, weekStartDay),
+    isInCurrentWeek(post.scheduledAt, reference, weekStartDay, timeZone),
   )
   const published = posts.filter(
     (post) =>
       post.status === 'published' &&
-      isInCurrentWeek(post.publishedAt, reference, weekStartDay),
+      isInCurrentWeek(post.publishedAt, reference, weekStartDay, timeZone),
   )
 
   const snapshotsByPost = new Map<string, MetricSnapshot[]>()

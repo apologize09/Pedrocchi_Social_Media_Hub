@@ -32,6 +32,7 @@ interface ImportExportDialogProps {
   onClose: () => void
   workspaceId: string
   brandId: string
+  timezone: string
   /** Posts used for export (typically current filtered view). */
   exportPosts: Post[]
   /** All non-deleted posts used for duplicate detection. */
@@ -47,6 +48,7 @@ export function ImportExportDialog({
   onClose,
   workspaceId,
   brandId,
+  timezone,
   exportPosts,
   existingPosts,
   creators,
@@ -79,8 +81,10 @@ export function ImportExportDialog({
   function rebuildPreview(book: ParsedWorkbook, index: number, nextMapping: ColumnMapping) {
     const sheet = book.sheets[index]
     if (!sheet) return
-    const normalized = expandMultiPlatformImportRows(normalizeImportRows(sheet.rows, nextMapping))
-    const withDuplicates = detectDuplicates(normalized, existingPosts)
+    const normalized = expandMultiPlatformImportRows(
+      normalizeImportRows(sheet.rows, nextMapping, timezone),
+    )
+    const withDuplicates = detectDuplicates(normalized, existingPosts, timezone)
     setRows(withDuplicates)
     setPreview({
       totalRows: withDuplicates.length,

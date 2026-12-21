@@ -1,5 +1,3 @@
-import { parse, parseISO, isValid } from 'date-fns'
-
 import {
   CONTENT_TYPES,
   METRIC_KEYS,
@@ -9,6 +7,7 @@ import {
   type Platform,
   type PostStatus,
 } from '@/domain/enums'
+import { resolveTimeZone, zonedWallTimeToUtc } from '@/domain/time/zoned'
 
 function normalizeToken(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_-]+/g, '')
@@ -129,33 +128,144 @@ export function normalizeMetricKey(raw: string | undefined): MetricKey | null {
   return METRIC_KEYS.find((key) => normalizeToken(key) === token) ?? null
 }
 
+function isRealCalendarDate(year: number, month: number, day: number): boolean {
+  const probe = new Date(Date.UTC(year, month - 1, day))
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  )
+}
+
+function wallTimeIso(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+  timeZone: string,
+): string | null {
+  if (!isRealCalendarDate(year, month, day)) return null
+  if (hour > 23 || minute > 59 || second > 59) return null
+  return zonedWallTimeToUtc(
+    { year, month, day, hour, minute, second },
+    timeZone,
+  ).toISOString()
+}
+
 export function normalizeDate(
   raw: string | undefined,
+  timeZone = 'UTC',
 ): { value: string; warning?: string } | { error: string } | null {
   if (!raw?.trim()) return null
   const text = raw.trim()
+  const zone = resolveTimeZone(timeZone)
 
-  const iso = parseISO(text)
-  if (isValid(iso)) {
-    return { value: iso.toISOString() }
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  if (dateOnly) {
+    const value = wallTimeIso(
+      Number(dateOnly[1]),
+      Number(dateOnly[2]),
+      Number(dateOnly[3]),
+      0,
+      0,
+      0,
+      zone,
+    )
+    return value ? { value } : { error: `Invalid date: ${text}` }
   }
 
-  const formats = [
-    'yyyy-MM-dd HH:mm:ss',
-    'yyyy-MM-dd HH:mm',
-    'yyyy/MM/dd HH:mm',
-    'yyyy-MM-dd',
-    'MM/dd/yyyy',
-    'dd/MM/yyyy',
+  const isoMatch =
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(
+      text,
+    )
+  if (isoMatch) {
+    if (isoMatch[8]) {
+      const parsed = new Date(text)
+      if (!Number.isNaN(parsed.getTime())) {
+        return { value: parsed.toISOString() }
+      }
+      return { error: `Invalid date: ${text}` }
+    }
+    const value = wallTimeIso(
+      Number(isoMatch[1]),
+      Number(isoMatch[2]),
+      Number(isoMatch[3]),
+      Number(isoMatch[4]),
+      Number(isoMatch[5]),
+      Number(isoMatch[6] ?? '0'),
+      zone,
+    )
+    return value ? { value } : { error: `Invalid date: ${text}` }
+  }
+
+  const fallbacks: Array<{
+    pattern: string
+    match: RegExpExecArray | null
+    parts: (match: RegExpExecArray) => [number, number, number, number, number, number]
+  }> = [
+    {
+      pattern: 'yyyy-MM-dd HH:mm:ss',
+      match: /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(text),
+      parts: (match) => [
+        Number(match[1]),
+        Number(match[2]),
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        Number(match[6]),
+      ],
+    },
+    {
+      pattern: 'yyyy-MM-dd HH:mm',
+      match: /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(text),
+      parts: (match) => [
+        Number(match[1]),
+        Number(match[2]),
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        0,
+      ],
+    },
+    {
+      pattern: 'yyyy/MM/dd HH:mm',
+      match: /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/.exec(text),
+      parts: (match) => [
+        Number(match[1]),
+        Number(match[2]),
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        0,
+      ],
+    },
+    {
+      pattern: 'yyyy/MM/dd',
+      match: /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(text),
+      parts: (match) => [Number(match[1]), Number(match[2]), Number(match[3]), 0, 0, 0],
+    },
+    {
+      pattern: 'MM/dd/yyyy',
+      match: /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text),
+      parts: (match) => [Number(match[3]), Number(match[1]), Number(match[2]), 0, 0, 0],
+    },
+    {
+      pattern: 'dd/MM/yyyy',
+      match: /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text),
+      parts: (match) => [Number(match[3]), Number(match[2]), Number(match[1]), 0, 0, 0],
+    },
   ]
 
-  for (const pattern of formats) {
-    const parsed = parse(text, pattern, new Date())
-    if (isValid(parsed)) {
-      return {
-        value: parsed.toISOString(),
-        warning: `Date "${text}" parsed with fallback format ${pattern}`,
-      }
+  for (const fallback of fallbacks) {
+    if (!fallback.match) continue
+    const [year, month, day, hour, minute, second] = fallback.parts(fallback.match)
+    const value = wallTimeIso(year, month, day, hour, minute, second, zone)
+    if (!value) continue
+    return {
+      value,
+      warning: `Date "${text}" parsed with fallback format ${fallback.pattern}`,
     }
   }
 

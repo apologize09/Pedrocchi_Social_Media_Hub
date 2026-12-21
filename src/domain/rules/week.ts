@@ -1,20 +1,24 @@
-import {
-  addDays,
-  endOfDay,
-  endOfWeek,
-  isWithinInterval,
-  parseISO,
-  startOfDay,
-  startOfWeek,
-} from 'date-fns'
+import { addDays, parseISO } from 'date-fns'
 
 import type { WeekStartDay } from '@/domain/enums'
+import {
+  addZonedCalendarDays,
+  endOfZonedDay,
+  resolveTimeZone,
+  startOfZonedWeek,
+} from '@/domain/time/zoned'
 
-export function getWeekInterval(reference: Date, weekStartDay: WeekStartDay) {
+export function getWeekInterval(
+  reference: Date,
+  weekStartDay: WeekStartDay,
+  timeZone = 'UTC',
+) {
+  const zone = resolveTimeZone(timeZone)
   const weekStartsOn = weekStartDay === 0 ? 0 : 1
+  const start = startOfZonedWeek(reference, zone, weekStartsOn)
   return {
-    start: startOfDay(startOfWeek(reference, { weekStartsOn })),
-    end: endOfDay(endOfWeek(reference, { weekStartsOn })),
+    start,
+    end: endOfZonedDay(addZonedCalendarDays(start, 6, zone), zone),
   }
 }
 
@@ -22,12 +26,13 @@ export function isInCurrentWeek(
   iso: string | undefined,
   reference: Date,
   weekStartDay: WeekStartDay,
+  timeZone = 'UTC',
 ): boolean {
   if (!iso) return false
   try {
     const date = parseISO(iso)
-    const interval = getWeekInterval(reference, weekStartDay)
-    return isWithinInterval(date, interval)
+    const interval = getWeekInterval(reference, weekStartDay, timeZone)
+    return date.getTime() >= interval.start.getTime() && date.getTime() <= interval.end.getTime()
   } catch {
     return false
   }

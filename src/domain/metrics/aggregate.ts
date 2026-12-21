@@ -1,18 +1,4 @@
-import {
-  addDays,
-  eachDayOfInterval,
-  eachMonthOfInterval,
-  eachWeekOfInterval,
-  endOfDay,
-  endOfMonth,
-  format,
-  isWithinInterval,
-  parseISO,
-  startOfDay,
-  startOfMonth,
-  startOfWeek,
-  subDays,
-} from 'date-fns'
+import { isWithinInterval, parseISO } from 'date-fns'
 
 import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
 import type {
@@ -23,6 +9,20 @@ import type {
 } from '@/domain/enums'
 import { latestMetricValue, targetsOfPost } from '@/domain/metrics/progress'
 import { needsAttention } from '@/domain/rules/week'
+import {
+  addZonedCalendarDays,
+  eachZonedDay,
+  eachZonedMonth,
+  eachZonedWeek,
+  endOfZonedDay,
+  endOfZonedMonth,
+  formatZoned,
+  parseDateOnlyInZone,
+  resolveTimeZone,
+  startOfZonedDay,
+  startOfZonedMonth,
+  startOfZonedWeek,
+} from '@/domain/time/zoned'
 
 export type DatePreset = 'last7' | 'last30' | 'thisWeek' | 'thisMonth' | 'custom'
 export type TrendGranularity = 'day' | 'week' | 'month'
@@ -212,17 +212,28 @@ function addNullable(a: number | null, b: number | null): number | null {
   return (a ?? 0) + (b ?? 0)
 }
 
+function parseRangeBound(value: string, timeZone: string, bound: 'start' | 'end'): Date {
+  const dateOnly = parseDateOnlyInZone(value, timeZone)
+  if (dateOnly) {
+    return bound === 'start' ? dateOnly : endOfZonedDay(dateOnly, timeZone)
+  }
+  const parsed = parseISO(value)
+  return bound === 'start' ? startOfZonedDay(parsed, timeZone) : endOfZonedDay(parsed, timeZone)
+}
+
 export function resolveDateRange(
   preset: DatePreset,
   customStart?: string,
   customEnd?: string,
   reference = new Date(),
   weekStartDay: WeekStartDay = 1,
+  timeZone = 'UTC',
 ): DateRange {
-  const end = endOfDay(reference)
+  const zone = resolveTimeZone(timeZone)
+  const end = endOfZonedDay(reference, zone)
   if (preset === 'last7') {
     return {
-      start: startOfDay(subDays(reference, 6)),
+      start: startOfZonedDay(addZonedCalendarDays(reference, -6, zone), zone),
       end,
       inclusive: true,
       label: 'last7',
@@ -230,7 +241,7 @@ export function resolveDateRange(
   }
   if (preset === 'last30') {
     return {
-      start: startOfDay(subDays(reference, 29)),
+      start: startOfZonedDay(addZonedCalendarDays(reference, -29, zone), zone),
       end,
       inclusive: true,
       label: 'last30',
@@ -239,7 +250,7 @@ export function resolveDateRange(
   if (preset === 'thisWeek') {
     const weekStartsOn = weekStartDay === 0 ? 0 : 1
     return {
-      start: startOfDay(startOfWeek(reference, { weekStartsOn })),
+      start: startOfZonedWeek(reference, zone, weekStartsOn),
       end,
       inclusive: true,
       label: 'thisWeek',
@@ -247,14 +258,16 @@ export function resolveDateRange(
   }
   if (preset === 'thisMonth') {
     return {
-      start: startOfDay(startOfMonth(reference)),
+      start: startOfZonedMonth(reference, zone),
       end,
       inclusive: true,
       label: 'thisMonth',
     }
   }
-  const start = customStart ? startOfDay(parseISO(customStart)) : startOfDay(subDays(reference, 6))
-  const customEndDate = customEnd ? endOfDay(parseISO(customEnd)) : end
+  const start = customStart
+    ? parseRangeBound(customStart, zone, 'start')
+    : startOfZonedDay(addZonedCalendarDays(reference, -6, zone), zone)
+  const customEndDate = customEnd ? parseRangeBound(customEnd, zone, 'end') : end
   return {
     start,
     end: customEndDate,
@@ -263,10 +276,11 @@ export function resolveDateRange(
   }
 }
 
-export function previousEquivalentRange(range: DateRange): DateRange {
+export function previousEquivalentRange(range: DateRange, timeZone = 'UTC'): DateRange {
+  const zone = resolveTimeZone(timeZone)
   const durationMs = range.end.getTime() - range.start.getTime()
-  const previousEnd = endOfDay(subDays(range.start, 1))
-  const previousStart = startOfDay(new Date(previousEnd.getTime() - durationMs))
+  const previousEnd = endOfZonedDay(addZonedCalendarDays(range.start, -1, zone), zone)
+  const previousStart = startOfZonedDay(new Date(previousEnd.getTime() - durationMs), zone)
   return {
     start: previousStart,
     end: previousEnd,
@@ -607,35 +621,37 @@ export function buildTrendSeries(
   range: DateRange,
   granularity: TrendGranularity,
   weekStartDay: WeekStartDay = 1,
+  timeZone = 'UTC',
 ): TrendPoint[] {
+  const zone = resolveTimeZone(timeZone)
   const weekStartsOn = weekStartDay === 0 ? 0 : 1
   const buckets =
     granularity === 'day'
-      ? eachDayOfInterval({ start: range.start, end: range.end })
+      ? eachZonedDay(range.start, range.end, zone)
       : granularity === 'week'
-        ? eachWeekOfInterval({ start: range.start, end: range.end }, { weekStartsOn })
-        : eachMonthOfInterval({ start: range.start, end: range.end })
+        ? eachZonedWeek(range.start, range.end, zone, weekStartsOn)
+        : eachZonedMonth(range.start, range.end, zone)
 
   return buckets.map((bucketStart) => {
     let bucketEnd: Date
     let key: string
     let label: string
     if (granularity === 'day') {
-      bucketEnd = endOfDay(bucketStart)
-      key = format(bucketStart, 'yyyy-MM-dd')
-      label = format(bucketStart, 'MM-dd')
+      bucketEnd = endOfZonedDay(bucketStart, zone)
+      key = formatZoned(bucketStart, zone, 'yyyy-MM-dd')
+      label = formatZoned(bucketStart, zone, 'MM-dd')
     } else if (granularity === 'week') {
-      bucketEnd = endOfDay(addDays(bucketStart, 6))
-      key = format(bucketStart, 'yyyy-MM-dd')
-      label = format(bucketStart, 'MM-dd')
+      bucketEnd = endOfZonedDay(addZonedCalendarDays(bucketStart, 6, zone), zone)
+      key = formatZoned(bucketStart, zone, 'yyyy-MM-dd')
+      label = formatZoned(bucketStart, zone, 'MM-dd')
     } else {
-      bucketEnd = endOfMonth(bucketStart)
-      key = format(bucketStart, 'yyyy-MM')
-      label = format(bucketStart, 'yyyy-MM')
+      bucketEnd = endOfZonedMonth(bucketStart, zone)
+      key = formatZoned(bucketStart, zone, 'yyyy-MM')
+      label = formatZoned(bucketStart, zone, 'yyyy-MM')
     }
 
     const bucketRange: DateRange = {
-      start: startOfDay(bucketStart),
+      start: startOfZonedDay(bucketStart, zone),
       end: bucketEnd.getTime() > range.end.getTime() ? range.end : bucketEnd,
       inclusive: true,
       label: key,
@@ -763,10 +779,16 @@ export function topPostsByMetric(
   return rows.sort((a, b) => (b.metricValue ?? 0) - (a.metricValue ?? 0)).slice(0, limit)
 }
 
-export function upcomingSchedule(posts: Post[], reference = new Date(), days = 7): Post[] {
+export function upcomingSchedule(
+  posts: Post[],
+  reference = new Date(),
+  days = 7,
+  timeZone = 'UTC',
+): Post[] {
+  const zone = resolveTimeZone(timeZone)
   const range: DateRange = {
-    start: startOfDay(reference),
-    end: endOfDay(addDays(reference, days)),
+    start: startOfZonedDay(reference, zone),
+    end: endOfZonedDay(addZonedCalendarDays(reference, days, zone), zone),
     inclusive: true,
     label: 'upcoming',
   }
