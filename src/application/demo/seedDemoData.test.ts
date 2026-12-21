@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEMO_MARKER, seedDemoData } from '@/application/demo/seedDemoData'
+import {
+  DEMO_MARKER,
+  seedDemoData,
+  seedDemoIfWorkspaceEmpty,
+  workspaceHasDemoData,
+} from '@/application/demo/seedDemoData'
 import { bootstrapLocalWorkspace } from '@/application/workspace/bootstrapLocalWorkspace'
 import { resetDatabaseForTests } from '@/infrastructure/database/db'
 import { createLocalRepositories } from '@/infrastructure/repositories/createLocalRepositories'
@@ -57,5 +62,58 @@ describe('seedDemoData', () => {
       referenceDate: reference,
     })
     expect(second.skipped).toBe(true)
+  })
+
+  it('seeds labeled demo records when the workspace has no posts', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+
+    const result = await seedDemoIfWorkspaceEmpty(repos, {
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      referenceDate: new Date('2026-11-11T08:00:00.000Z'),
+    })
+
+    expect(result?.skipped).toBe(false)
+    expect(result?.posts).toBeGreaterThan(10)
+    expect(await workspaceHasDemoData(repos, workspace.id, brand.id)).toBe(true)
+
+    const second = await seedDemoIfWorkspaceEmpty(repos, {
+      workspaceId: workspace.id,
+      brandId: brand.id,
+    })
+    expect(second).toBeNull()
+  })
+
+  it('does not seed demo records when the workspace already has posts', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+    await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      title: 'Owner post',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'draft',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+
+    const result = await seedDemoIfWorkspaceEmpty(repos, {
+      workspaceId: workspace.id,
+      brandId: brand.id,
+    })
+    expect(result).toBeNull()
+
+    const posts = await repos.posts.list({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      pageSize: 50,
+    })
+    expect(posts.total).toBe(1)
+    expect(posts.items[0]?.title).toBe('Owner post')
   })
 })

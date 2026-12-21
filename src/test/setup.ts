@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import 'fake-indexeddb/auto'
 
 import { resetLocalRepositories } from '@/app/services'
+import { resetWorkspaceReadyForTests } from '@/hooks/useWorkspaceBootstrap'
 import { resetDatabaseForTests } from '@/infrastructure/database/db'
 
 class ResizeObserverStub {
@@ -48,5 +49,6 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 
 beforeEach(async () => {
   resetLocalRepositories()
+  resetWorkspaceReadyForTests()
   await resetDatabaseForTests()
 })

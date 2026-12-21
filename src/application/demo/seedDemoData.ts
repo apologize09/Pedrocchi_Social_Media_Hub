@@ -279,11 +279,53 @@ async function alreadySeeded(
     workspaceId,
     brandId,
     page: 1,
-    pageSize: 100,
+    pageSize: 1000,
   })
   return posts.items.some(
     (post) => post.notes?.includes(DEMO_MARKER) || post.title.includes(DEMO_MARKER),
   )
+}
+
+export async function workspaceHasPosts(
+  repos: AppRepositories,
+  workspaceId: string,
+  brandId: string,
+): Promise<boolean> {
+  const posts = await repos.posts.list({
+    workspaceId,
+    brandId,
+    page: 1,
+    pageSize: 1,
+  })
+  return posts.total > 0
+}
+
+export async function workspaceHasDemoData(
+  repos: AppRepositories,
+  workspaceId: string,
+  brandId: string,
+): Promise<boolean> {
+  return alreadySeeded(repos, workspaceId, brandId)
+}
+
+/** Seed labeled demo records only when the brand has no posts. */
+export async function seedDemoIfWorkspaceEmpty(
+  repos: AppRepositories,
+  options: {
+    workspaceId: string
+    brandId: string
+    referenceDate?: Date
+  },
+): Promise<DemoSeedResult | null> {
+  if (await workspaceHasPosts(repos, options.workspaceId, options.brandId)) {
+    return null
+  }
+  return seedDemoData(repos, {
+    workspaceId: options.workspaceId,
+    brandId: options.brandId,
+    confirmed: true,
+    referenceDate: options.referenceDate,
+  })
 }
 
 export async function seedDemoData(

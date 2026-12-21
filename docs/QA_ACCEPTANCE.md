@@ -83,7 +83,7 @@ No critical failure may be waived silently. Record any approved exception.
 
 ### Product
 - [x] All P0 requirements complete (Phases 0–5 delivered on feature branch).
-- [x] Empty state and demo data are distinct (`[demo]` marker + Settings loader).
+- [x] Empty state and demo data are distinct (`[demo]` marker, preview banner, and Settings loader). An empty workspace is seeded with labeled demo data on first open.
 - [x] No login or backend dependency required.
 - [x] Data backup warning is visible (Settings + sidebar footer).
 
@@ -143,7 +143,7 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Overview KPI cards, trend, platform/content-type breakdown, top posts, upcoming, needs attention.
 - [x] Analytics dimensions, engagement breakdown, campaign table, posting frequency, creator ranking.
 - [x] Creators directory + ranking with minimum sample-size control; Unassigned retained.
-- [x] Settings can load `[demo]`-tagged sample data for Overview/Analytics preview.
+- [x] Empty workspace auto-seeds `[demo]`-tagged sample data; Settings can still load it for Overview/Analytics preview.
 - [x] Content-group aware analytics: content-unit counts, multi-platform top content, multi-target achievement, grouped upcoming/attention.
 
 ### Phase 5 — Insights & reports
