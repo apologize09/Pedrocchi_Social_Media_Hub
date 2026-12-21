@@ -144,10 +144,10 @@ export const tagSchema = z.object({
   color: z.string().optional(),
 })
 
-export const BACKUP_SCHEMA_VERSION = 1 as const
+export const LEGACY_BACKUP_SCHEMA_VERSION = 1 as const
+export const BACKUP_SCHEMA_VERSION = 2 as const
 
-export const workspaceBackupSchema = z.object({
-  schemaVersion: z.literal(BACKUP_SCHEMA_VERSION),
+const backupRecordsSchema = {
   exportedAt: isoDateTimeSchema,
   workspace: workspaceSchema,
   brands: z.array(brandSchema),
@@ -157,10 +157,47 @@ export const workspaceBackupSchema = z.object({
   campaigns: z.array(campaignSchema),
   assets: z.array(assetSchema),
   tags: z.array(tagSchema),
+}
+
+export const backupCountsSchema = z.object({
+  brands: z.number().int().nonnegative(),
+  posts: z.number().int().nonnegative(),
+  metricSnapshots: z.number().int().nonnegative(),
+  creators: z.number().int().nonnegative(),
+  campaigns: z.number().int().nonnegative(),
+  assets: z.number().int().nonnegative(),
+  tags: z.number().int().nonnegative(),
 })
 
+export const legacyWorkspaceBackupSchema = z.object({
+  schemaVersion: z.literal(LEGACY_BACKUP_SCHEMA_VERSION),
+  ...backupRecordsSchema,
+})
+
+export const workspaceBackupSchema = z.object({
+  schemaVersion: z.literal(BACKUP_SCHEMA_VERSION),
+  appVersion: z.string().min(1),
+  checksum: z.string().regex(/^[a-f0-9]{64}$/),
+  counts: backupCountsSchema,
+  ...backupRecordsSchema,
+})
+
+export type BackupCounts = z.infer<typeof backupCountsSchema>
+export type LegacyWorkspaceBackup = z.infer<typeof legacyWorkspaceBackupSchema>
 export type WorkspaceBackup = z.infer<typeof workspaceBackupSchema>
+export type AnyWorkspaceBackup = WorkspaceBackup | LegacyWorkspaceBackup
+export type BackupRecords = Pick<
+  AnyWorkspaceBackup,
+  | 'workspace'
+  | 'brands'
+  | 'posts'
+  | 'metricSnapshots'
+  | 'creators'
+  | 'campaigns'
+  | 'assets'
+  | 'tags'
+>
 
 export function parseWorkspaceBackup(input: unknown) {
-  return workspaceBackupSchema.safeParse(input)
+  return z.union([workspaceBackupSchema, legacyWorkspaceBackupSchema]).safeParse(input)
 }

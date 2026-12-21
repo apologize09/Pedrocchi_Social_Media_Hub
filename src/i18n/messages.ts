@@ -85,6 +85,13 @@ export const messages = {
       schemaVersion: 'Schema 版本',
       exportedAt: '导出时间',
       counts: '记录数量',
+      appVersion: '应用版本',
+      checksum: '校验和',
+      checksumVerified: '已通过',
+      checksumLegacy: '旧版备份，无校验和',
+      currentCounts: '当前工作区',
+      replaceWarning: '确认后将替换当前工作区全部本地数据。恢复前会先下载当前工作区备份。',
+      preRestoreDownloaded: '已下载恢复前备份',
       demoSection: '演示数据',
       demoWarning:
         '首次创建本地工作区时会自动写入带 [demo] 标记的创作者、活动、帖子与指标。清空内容后不会自动重建，可在此手动加载；已有演示数据不会被覆盖。',
@@ -625,6 +632,14 @@ export const messages = {
       schemaVersion: 'Schema version',
       exportedAt: 'Exported at',
       counts: 'Record counts',
+      appVersion: 'App version',
+      checksum: 'Checksum',
+      checksumVerified: 'Verified',
+      checksumLegacy: 'Legacy backup without checksum',
+      currentCounts: 'Current workspace',
+      replaceWarning:
+        'Confirming replaces all local data in the current workspace. A backup of the current workspace is downloaded first.',
+      preRestoreDownloaded: 'Pre-restore backup downloaded',
       demoSection: 'Demo data',
       demoWarning:
         'An empty workspace is seeded with [demo]-tagged creators, campaigns, posts, and metrics on first open. You can also load them here; existing demo data is not overwritten.',

@@ -68,20 +68,150 @@ describe('local repositories and backup', () => {
     expect(duplicate.title).toContain('(copy)')
 
     const json = await exportWorkspaceBackupJson(repos)
-    const validated = validateBackupPayload(JSON.parse(json))
+    const parsed = JSON.parse(json) as {
+      schemaVersion: number
+      appVersion: string
+      checksum: string
+      counts: { posts: number }
+    }
+    expect(parsed.schemaVersion).toBe(2)
+    expect(parsed.appVersion).toBe('0.0.0')
+    expect(parsed.checksum).toMatch(/^[a-f0-9]{64}$/)
+    expect(parsed.counts.posts).toBe(2)
+
+    const validated = await validateBackupPayload(parsed)
     expect(validated.ok).toBe(true)
     if (!validated.ok) return
 
     expect(validated.preview.counts.posts).toBe(2)
     expect(validated.preview.counts.metricSnapshots).toBe(1)
+    expect(validated.preview.checksumVerified).toBe(true)
 
     await expect(restoreWorkspaceBackup(repos, validated.backup, false)).rejects.toThrow(
       /confirmation/i,
     )
 
-    await restoreWorkspaceBackup(repos, validated.backup, true)
+    const restoreResult = await restoreWorkspaceBackup(repos, validated.backup, true)
+    expect(restoreResult.preRestoreJson).toContain('"schemaVersion": 2')
     const afterRestore = await repos.posts.list({ workspaceId: workspace.id })
     expect(afterRestore.total).toBe(2)
+  })
+
+  it('rejects a backup whose checksum or counts were altered', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    await bootstrapLocalWorkspace(repos)
+
+    const json = await exportWorkspaceBackupJson(repos)
+    const parsed = JSON.parse(json) as {
+      checksum: string
+      counts: { posts: number }
+      posts: unknown[]
+    }
+
+    const badChecksum = await validateBackupPayload({
+      ...parsed,
+      checksum: 'a'.repeat(64),
+    })
+    expect(badChecksum.ok).toBe(false)
+    if (!badChecksum.ok) {
+      expect(badChecksum.error).toMatch(/checksum/i)
+    }
+
+    const badCounts = await validateBackupPayload({
+      ...parsed,
+      counts: { ...parsed.counts, posts: parsed.counts.posts + 1 },
+    })
+    expect(badCounts.ok).toBe(false)
+    if (!badCounts.ok) {
+      expect(badCounts.error).toMatch(/counts/i)
+    }
+  })
+
+  it('accepts a legacy schemaVersion 1 backup without checksum', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace } = await bootstrapLocalWorkspace(repos)
+    const current = await repos.backup.exportBackup()
+
+    const legacy = {
+      schemaVersion: 1,
+      exportedAt: workspace.createdAt,
+      workspace: current.workspace,
+      brands: current.brands,
+      posts: current.posts,
+      metricSnapshots: current.metricSnapshots,
+      creators: current.creators,
+      campaigns: current.campaigns,
+      assets: current.assets,
+      tags: current.tags,
+    }
+
+    const validated = await validateBackupPayload(legacy)
+    expect(validated.ok).toBe(true)
+    if (!validated.ok) return
+    expect(validated.preview.legacy).toBe(true)
+    expect(validated.preview.checksumVerified).toBe(false)
+
+    await restoreWorkspaceBackup(repos, validated.backup, true)
+    const after = await repos.backup.exportBackup()
+    expect(after.workspace.id).toBe(workspace.id)
+  })
+
+  it('rolls back the workspace when restored counts do not match the preview', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+
+    await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      title: 'Keep after rollback',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'draft',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+
+    const incoming = JSON.parse(await exportWorkspaceBackupJson(repos)) as unknown
+    await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      title: 'Current extra post',
+      platform: 'youtube',
+      contentType: 'long_video',
+      status: 'planned',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+
+    const validated = await validateBackupPayload(incoming)
+    expect(validated.ok).toBe(true)
+    if (!validated.ok) return
+
+    let exportCalls = 0
+    const originalExport = repos.backup.exportBackup.bind(repos.backup)
+    repos.backup.exportBackup = async () => {
+      const records = await originalExport()
+      exportCalls += 1
+      if (exportCalls === 2) {
+        return { ...records, posts: [] }
+      }
+      return records
+    }
+
+    await expect(restoreWorkspaceBackup(repos, validated.backup, true)).rejects.toThrow(
+      /counts/i,
+    )
+
+    const listed = await repos.posts.list({ workspaceId: workspace.id, pageSize: 100 })
+    expect(listed.items.map((post) => post.title).sort()).toEqual([
+      'Current extra post',
+      'Keep after rollback',
+    ])
   })
 
   it('lists more than 200 posts when callers request a larger page or all pages', async () => {
