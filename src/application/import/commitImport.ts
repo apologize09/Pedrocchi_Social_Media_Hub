@@ -7,6 +7,7 @@ import type {
 import type { UpdatePostInput } from '@/application/ports'
 import type { Campaign, Creator, Post } from '@/domain/entities'
 import type { MetricKey } from '@/domain/enums'
+import { sanitizeSpreadsheetCell } from '@/domain/export/spreadsheetSafety'
 import { createId, nowIso } from '@/domain/ids'
 
 function buildNotes(row: NormalizedImportRow, previousNotes?: string): string | undefined {
@@ -139,9 +140,12 @@ function toRejectedCsv(rows: NormalizedImportRow[]): string {
       .map((issue) => issue.message)
       .join('; ')
     lines.push(
-      [row.rowNumber, JSON.stringify(row.title ?? ''), row.platform ?? '', JSON.stringify(errors)].join(
-        ',',
-      ),
+      [
+        row.rowNumber,
+        JSON.stringify(sanitizeSpreadsheetCell(row.title ?? '')),
+        JSON.stringify(sanitizeSpreadsheetCell(row.platform ?? '')),
+        JSON.stringify(sanitizeSpreadsheetCell(errors)),
+      ].join(','),
     )
   }
   return `${lines.join('\n')}\n`

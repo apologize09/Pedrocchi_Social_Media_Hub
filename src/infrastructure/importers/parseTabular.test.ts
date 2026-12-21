@@ -13,6 +13,15 @@ describe('parseTabular', () => {
     })
   })
 
+  it('restores spreadsheet cells that were prefixed against formula injection', () => {
+    const csv = "title,caption\n'=1+1,'@SUM(A1)\n"
+    const workbook = parseCsvText(csv)
+    expect(workbook.sheets[0].rows[0]).toMatchObject({
+      title: '=1+1',
+      caption: '@SUM(A1)',
+    })
+  })
+
   it('parses XLSX and exposes multiple sheets', async () => {
     const workbook = XLSX.utils.book_new()
     const sheetA = XLSX.utils.aoa_to_sheet([

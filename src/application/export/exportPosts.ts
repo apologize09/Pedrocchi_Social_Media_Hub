@@ -3,9 +3,13 @@ import * as XLSX from 'xlsx'
 
 import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
 import type { MetricKey, Platform } from '@/domain/enums'
+import {
+  sanitizeSpreadsheetCell,
+  sanitizeSpreadsheetRecord,
+} from '@/domain/export/spreadsheetSafety'
+import { nowIso } from '@/domain/ids'
 import { serializeTargetMetrics } from '@/domain/import/normalize'
 import { latestMetricValue } from '@/domain/metrics/progress'
-import { nowIso } from '@/domain/ids'
 
 const EXPORT_METRIC_KEYS = [
   'views',
@@ -109,7 +113,7 @@ function toExportRows(
       ]),
     ) as Record<(typeof EXPORT_METRIC_KEYS)[number], string>
 
-    return {
+    return sanitizeSpreadsheetRecord({
       id: post.id,
       contentGroupId: post.contentGroupId ?? '',
       title: post.title,
@@ -134,7 +138,7 @@ function toExportRows(
           : String(post.targetMetricValue),
       targetMetrics: serializeTargetMetrics(targetMetrics),
       ...metrics,
-    }
+    })
   })
 }
 
@@ -163,10 +167,25 @@ export function exportPostsToXlsx(
     { meta: 'count', value: rows.length },
   ])
   const dataSheet = XLSX.utils.json_to_sheet(rows)
+  forceWorksheetText(dataSheet)
+  forceWorksheetText(worksheet)
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, dataSheet, 'posts')
   XLSX.utils.book_append_sheet(workbook, worksheet, 'meta')
   return XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+}
+
+function forceWorksheetText(sheet: XLSX.WorkSheet) {
+  for (const address of Object.keys(sheet)) {
+    if (address.startsWith('!')) continue
+    const cell = sheet[address]
+    if (!cell) continue
+    const text = sanitizeSpreadsheetCell(String(cell.v ?? ''))
+    cell.t = 's'
+    cell.v = text
+    delete cell.f
+    delete cell.w
+  }
 }
 
 export function downloadBlob(filename: string, blob: Blob) {

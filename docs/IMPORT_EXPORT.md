@@ -59,6 +59,7 @@ Never silently overwrite. Show match reason and existing record summary.
 ## 5. Safety
 
 - Never execute formulas, macros, HTML, or JavaScript from uploaded files.
+- CSV/XLSX exports prefix cells that start with `=`, `+`, `-`, `@`, tab, or carriage return so spreadsheet apps treat them as text. Re-import restores the original value.
 - Treat all imported strings as untrusted text.
 - Enforce configurable size and row limits; initial defaults: 10 MB and 10,000 rows.
 - Validate all rows before committing.
@@ -87,3 +88,4 @@ Never silently overwrite. Show match reason and existing record summary.
 - Invalid rows are downloadable.
 - Large import does not freeze the UI.
 - Exported data can be re-imported without unintended duplicates.
+- Formula-like titles and captions export as text and round-trip without executing.
