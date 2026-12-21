@@ -2,15 +2,26 @@ import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
 
 import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
-import type { Platform } from '@/domain/enums'
+import type { MetricKey, Platform } from '@/domain/enums'
 import { serializeTargetMetrics } from '@/domain/import/normalize'
 import { latestMetricValue } from '@/domain/metrics/progress'
 import { nowIso } from '@/domain/ids'
+
+const EXPORT_METRIC_KEYS = [
+  'views',
+  'reach',
+  'impressions',
+  'likes',
+  'comments',
+  'shares',
+  'engagements',
+] as const satisfies readonly MetricKey[]
 
 export interface ExportPostRow {
   id: string
   contentGroupId: string
   title: string
+  platform: string
   platforms: string
   contentType: string
   status: string
@@ -27,6 +38,10 @@ export interface ExportPostRow {
   targetMetrics: string
   views: string
   reach: string
+  impressions: string
+  likes: string
+  comments: string
+  shares: string
   engagements: string
 }
 
@@ -44,34 +59,25 @@ export function summarizeExportPosts(posts: Post[]): {
   }
 }
 
-function groupPosts(posts: Post[]): Post[][] {
-  const groups = new Map<string, Post[]>()
-  const order: string[] = []
-  for (const post of posts) {
-    const key = contentGroupKey(post)
-    if (!groups.has(key)) {
-      groups.set(key, [])
-      order.push(key)
-    }
-    groups.get(key)!.push(post)
-  }
-  return order.map((key) => groups.get(key)!)
+function siblingPlatforms(post: Post, posts: Post[]): string {
+  if (!post.contentGroupId) return post.platform
+  const platforms = [
+    ...new Set(
+      posts
+        .filter((item) => item.contentGroupId === post.contentGroupId)
+        .map((item) => item.platform),
+    ),
+  ] as Platform[]
+  return platforms.join(',')
 }
 
-function sumMetric(
-  posts: Post[],
+function metricCell(
   snapshotsByPost: Map<string, MetricSnapshot[]>,
-  metricKey: 'views' | 'reach' | 'engagements',
+  postId: string,
+  metricKey: MetricKey,
 ): string {
-  let sum = 0
-  let seen = false
-  for (const post of posts) {
-    const value = latestMetricValue(snapshotsByPost.get(post.id) ?? [], metricKey)
-    if (value === null) continue
-    sum += value
-    seen = true
-  }
-  return seen ? String(sum) : ''
+  const value = latestMetricValue(snapshotsByPost.get(postId) ?? [], metricKey)
+  return value === null ? '' : String(value)
 }
 
 function toExportRows(
@@ -89,43 +95,45 @@ function toExportRows(
     snapshotsByPost.set(snapshot.postId, list)
   }
 
-  return groupPosts(posts).map((group) => {
-    const primary = group[0]!
-    const platforms = [
-      ...new Set(group.map((post) => post.platform)),
-    ] as Platform[]
+  return posts.map((post) => {
     const targetMetrics =
-      primary.targetMetrics && primary.targetMetrics.length > 0
-        ? primary.targetMetrics
-        : primary.targetMetricKey && primary.targetMetricValue !== undefined
-          ? [{ metricKey: primary.targetMetricKey, metricValue: primary.targetMetricValue }]
+      post.targetMetrics && post.targetMetrics.length > 0
+        ? post.targetMetrics
+        : post.targetMetricKey && post.targetMetricValue !== undefined
+          ? [{ metricKey: post.targetMetricKey, metricValue: post.targetMetricValue }]
           : undefined
+    const metrics = Object.fromEntries(
+      EXPORT_METRIC_KEYS.map((metricKey) => [
+        metricKey,
+        metricCell(snapshotsByPost, post.id, metricKey),
+      ]),
+    ) as Record<(typeof EXPORT_METRIC_KEYS)[number], string>
+
     return {
-      id: primary.id,
-      contentGroupId: primary.contentGroupId ?? '',
-      title: primary.title,
-      platforms: platforms.join(','),
-      contentType: primary.contentType,
-      status: primary.status,
-      scheduledAt: primary.scheduledAt ?? '',
-      publishedAt: primary.publishedAt ?? '',
-      caption: primary.caption ?? '',
-      hashtags: primary.hashtags.join(','),
-      postUrl: primary.postUrl ?? '',
-      notes: primary.notes ?? '',
-      creatorName: primary.creatorId ? (creatorMap.get(primary.creatorId) ?? '') : '',
-      campaignName: primary.campaignId ? (campaignMap.get(primary.campaignId) ?? '') : '',
-      targetMetricKey: primary.targetMetricKey ?? targetMetrics?.[0]?.metricKey ?? '',
+      id: post.id,
+      contentGroupId: post.contentGroupId ?? '',
+      title: post.title,
+      platform: post.platform,
+      platforms: siblingPlatforms(post, posts),
+      contentType: post.contentType,
+      status: post.status,
+      scheduledAt: post.scheduledAt ?? '',
+      publishedAt: post.publishedAt ?? '',
+      caption: post.caption ?? '',
+      hashtags: post.hashtags.join(','),
+      postUrl: post.postUrl ?? '',
+      notes: post.notes ?? '',
+      creatorName: post.creatorId ? (creatorMap.get(post.creatorId) ?? '') : '',
+      campaignName: post.campaignId ? (campaignMap.get(post.campaignId) ?? '') : '',
+      targetMetricKey: post.targetMetricKey ?? targetMetrics?.[0]?.metricKey ?? '',
       targetMetricValue:
-        primary.targetMetricValue === undefined
+        post.targetMetricValue === undefined
           ? targetMetrics?.[0]
             ? String(targetMetrics[0].metricValue)
             : ''
-          : String(primary.targetMetricValue),
+          : String(post.targetMetricValue),
       targetMetrics: serializeTargetMetrics(targetMetrics),
-      views: sumMetric(group, snapshotsByPost, 'views'),
-      reach: sumMetric(group, snapshotsByPost, 'reach'),
-      engagements: sumMetric(group, snapshotsByPost, 'engagements'),
+      ...metrics,
     }
   })
 }
