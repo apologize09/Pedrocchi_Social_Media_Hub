@@ -157,9 +157,10 @@ No critical failure may be waived silently. Record any approved exception.
 ### Phase 6 — Hardening / release
 - [x] Playwright installed with `npm run test:e2e` (desktop Chromium) and `npm run test:e2e:tablet`.
 - [x] Critical-path E2E: boot + skip link, create post persistence, import/export Escape dismiss, demo + reports.
+- [x] Release-path E2E: soft-delete/undo, import confirm gate, filtered CSV export, overview KPI totals, report PDF print, JSON backup restore.
 - [x] Skip link to `#main-content`; dialog/drawer Escape + focus trap (planner drawer, import/export).
 - [x] Import limit unit tests (10MB / 10,000 rows).
 - [x] Perf smoke: 1,000-post list/group and 5,000-row CSV normalize budgets.
 - [x] IndexedDB schema v1 open/reopen smoke (migration baseline).
 - [x] README deployment / quality commands updated for E2E.
-- Note: Full Chrome/Edge manual matrix and remaining E2E paths (duplicate/undo/KPI/PDF/backup round-trip UI) remain recommended before production cutover.
+- Note: Full Chrome/Edge manual matrix and remaining E2E paths (inline edit, duplicate, invalid import file) remain recommended before production cutover.
