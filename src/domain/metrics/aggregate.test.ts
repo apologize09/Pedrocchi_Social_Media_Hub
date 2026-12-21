@@ -118,6 +118,24 @@ describe('analytics aggregate helpers', () => {
     expect(filtered.map((item) => item.id)).toEqual(['in'])
   })
 
+  it('resolves last-7 ranges on the workspace calendar day', () => {
+    const reference = new Date('2026-12-21T16:30:00.000Z')
+    const utcRange = resolveDateRange('last7', undefined, undefined, reference, 1, 'UTC')
+    expect(utcRange.start.toISOString()).toBe('2026-12-15T00:00:00.000Z')
+    expect(utcRange.end.toISOString()).toBe('2026-12-21T23:59:59.999Z')
+
+    const shanghaiRange = resolveDateRange(
+      'last7',
+      undefined,
+      undefined,
+      reference,
+      1,
+      'Asia/Shanghai',
+    )
+    expect(shanghaiRange.start.toISOString()).toBe('2026-12-15T16:00:00.000Z')
+    expect(shanghaiRange.end.toISOString()).toBe('2026-12-22T15:59:59.999Z')
+  })
+
   it('compares periods without inventing infinity for zero baselines', () => {
     expect(comparePeriods(10, 0)).toEqual({
       current: 10,

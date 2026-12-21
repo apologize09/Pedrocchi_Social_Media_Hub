@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { getLocalRepositories } from '@/app/services'
 import {
@@ -9,9 +9,18 @@ import {
 } from '@/application/backup/workspaceBackup'
 import { seedDemoData } from '@/application/demo/seedDemoData'
 import { downloadBlob } from '@/application/export/exportPosts'
-import type { AnyWorkspaceBackup, BackupCounts } from '@/domain/schemas/entities'
 import { Button } from '@/components/ui/button'
-import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
+import { nowIso } from '@/domain/ids'
+import type { AnyWorkspaceBackup, BackupCounts } from '@/domain/schemas/entities'
+import {
+  isValidTimeZone,
+  listSupportedTimeZones,
+  resolveTimeZone,
+} from '@/domain/time/zoned'
+import {
+  invalidateWorkspaceBootstrap,
+  useWorkspaceBootstrap,
+} from '@/hooks/useWorkspaceBootstrap'
 import { useLocale } from '@/i18n/useLocale'
 
 function formatCounts(counts: BackupCounts): string {
@@ -28,6 +37,40 @@ export function SettingsPage() {
   const [preview, setPreview] = useState<BackupPreview | null>(null)
   const [currentCounts, setCurrentCounts] = useState<BackupCounts | null>(null)
   const [busy, setBusy] = useState(false)
+  const [timezoneDraft, setTimezoneDraft] = useState<string | null>(null)
+  const [weekStartDraft, setWeekStartDraft] = useState<0 | 1 | null>(null)
+  const timeZones = useMemo(() => listSupportedTimeZones(), [])
+  const timezoneValue =
+    timezoneDraft ?? resolveTimeZone(bootstrap.data?.workspace.timezone)
+  const weekStartValue =
+    weekStartDraft ?? (bootstrap.data?.workspace.weekStartDay === 0 ? 0 : 1)
+
+  async function handleSaveWorkspace() {
+    if (!bootstrap.data) return
+    if (!isValidTimeZone(timezoneValue)) {
+      setError(t.settings.invalidTimezone)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await getLocalRepositories().workspaces.upsert({
+        ...bootstrap.data.workspace,
+        timezone: timezoneValue,
+        weekStartDay: weekStartValue,
+        updatedAt: nowIso(),
+      })
+      invalidateWorkspaceBootstrap()
+      setMessage(t.settings.workspaceSaved)
+      window.setTimeout(() => {
+        window.location.reload()
+      }, 400)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.settings.invalidTimezone)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function handleExport() {
     setBusy(true)
@@ -167,19 +210,48 @@ export function SettingsPage() {
             </div>
             <div>
               <dt className="text-muted-foreground">{t.settings.timezoneLabel}</dt>
-              <dd className="mt-1 font-medium text-foreground">
-                {bootstrap.data.workspace.timezone}
+              <dd className="mt-1">
+                <select
+                  className="w-full rounded border border-border bg-background px-2 py-1 font-medium text-foreground"
+                  value={timezoneValue}
+                  onChange={(event) => setTimezoneDraft(event.target.value)}
+                >
+                  {timeZones.map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone}
+                    </option>
+                  ))}
+                </select>
               </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{t.settings.weekStartLabel}</dt>
-              <dd className="mt-1 font-medium text-foreground">
-                {bootstrap.data.workspace.weekStartDay === 1
-                  ? t.settings.monday
-                  : t.settings.sunday}
+              <dd className="mt-1">
+                <select
+                  className="w-full rounded border border-border bg-background px-2 py-1 font-medium text-foreground"
+                  value={weekStartValue}
+                  onChange={(event) =>
+                    setWeekStartDraft(event.target.value === '0' ? 0 : 1)
+                  }
+                >
+                  <option value={1}>{t.settings.monday}</option>
+                  <option value={0}>{t.settings.sunday}</option>
+                </select>
               </dd>
             </div>
           </dl>
+        )}
+        {bootstrap.status === 'ready' && bootstrap.data && (
+          <div className="mt-4 space-y-2">
+            <p className="text-sm text-muted-foreground">{t.settings.timezoneHint}</p>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void handleSaveWorkspace()}
+            >
+              {t.settings.saveWorkspace}
+            </Button>
+          </div>
         )}
       </div>
 

@@ -38,8 +38,9 @@ export function ReportsPage() {
         filters.customEnd || undefined,
         new Date(),
         data.weekStartDay,
+        data.timezone,
       ),
-    [data.weekStartDay, filters.customEnd, filters.customStart, filters.preset],
+    [data.timezone, data.weekStartDay, filters.customEnd, filters.customStart, filters.preset],
   )
 
   const snapshotsByPost = useMemo(() => {

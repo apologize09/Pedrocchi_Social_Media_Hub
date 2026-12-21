@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getLocalRepositories } from '@/app/services'
 import { listAllPosts } from '@/application/posts/listAllPosts'
 import type { Campaign, Creator, MetricSnapshot, Post, Tag } from '@/domain/entities'
+import { resolveTimeZone } from '@/domain/time/zoned'
 import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
 
 interface ContentPlannerData {
@@ -14,6 +15,7 @@ interface ContentPlannerData {
   tags: Tag[]
   snapshots: MetricSnapshot[]
   weekStartDay: 0 | 1
+  timezone: string
   workspaceId: string | null
   brandId: string | null
   refresh: () => Promise<void>
@@ -91,6 +93,7 @@ export function useContentPlannerData(): ContentPlannerData {
       tags,
       snapshots,
       weekStartDay: bootstrap.data?.workspace.weekStartDay ?? 1,
+      timezone: resolveTimeZone(bootstrap.data?.workspace.timezone),
       workspaceId: bootstrap.data?.workspace.id ?? null,
       brandId: bootstrap.data?.brand.id ?? null,
       refresh,
@@ -98,6 +101,7 @@ export function useContentPlannerData(): ContentPlannerData {
     [
       bootstrap.data?.brand.id,
       bootstrap.data?.workspace.id,
+      bootstrap.data?.workspace.timezone,
       bootstrap.data?.workspace.weekStartDay,
       bootstrap.status,
       campaigns,

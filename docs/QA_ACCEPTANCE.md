@@ -123,7 +123,7 @@ No critical failure may be waived silently. Record any approved exception.
 - [x] Local workspace + Pedrocchi brand bootstrap on first launch.
 - [x] JSON backup export and confirmed restore with schema validation/preview.
 - [x] UI does not import Dexie directly.
-- Provisional defaults: timezone `UTC`, week start Monday (OQ-02/OQ-03).
+- Provisional defaults: timezone `UTC`, week start Monday (OQ-02/OQ-03). Settings can change both; date-only imports and period ranges use the workspace timezone.
 
 ### Phase 2 — Content Planner
 - [x] TanStack Table planner with inline edit, filters, sorting, saved views.

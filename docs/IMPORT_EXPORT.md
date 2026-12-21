@@ -81,6 +81,7 @@ Never silently overwrite. Show match reason and existing record summary.
 - UTF-8 and common spreadsheet encodings.
 - Quoted CSV cells containing commas/newlines.
 - Date format ambiguity.
+- Date-only values are stored as midnight in the workspace timezone.
 - Empty numeric cells remain null.
 - Duplicate create/update/skip.
 - Invalid rows are downloadable.

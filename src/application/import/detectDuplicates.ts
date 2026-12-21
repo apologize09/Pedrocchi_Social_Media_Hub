@@ -1,15 +1,17 @@
 import type { NormalizedImportRow } from '@/application/import/types'
 import type { Post } from '@/domain/entities'
+import { resolveTimeZone, zonedDayKey } from '@/domain/time/zoned'
 
-function dayKey(iso?: string): string | null {
-  if (!iso) return null
-  return iso.slice(0, 10)
+function dayKey(iso: string | undefined, timeZone: string): string | null {
+  return zonedDayKey(iso, timeZone)
 }
 
 export function detectDuplicates(
   rows: NormalizedImportRow[],
   existingPosts: Post[],
+  timeZone = 'UTC',
 ): NormalizedImportRow[] {
+  const zone = resolveTimeZone(timeZone)
   return rows.map((row) => {
     if (row.issues.some((issue) => issue.level === 'error')) return row
 
@@ -56,13 +58,13 @@ export function detectDuplicates(
     }
 
     if (!match && row.title && row.platform) {
-      const scheduledDay = dayKey(row.scheduledAt)
-      const publishedDay = dayKey(row.publishedAt)
+      const scheduledDay = dayKey(row.scheduledAt, zone)
+      const publishedDay = dayKey(row.publishedAt, zone)
       const found = existingPosts.find((post) => {
         if (post.title.trim().toLowerCase() !== row.title!.trim().toLowerCase()) return false
         if (post.platform !== row.platform) return false
-        const postScheduled = dayKey(post.scheduledAt)
-        const postPublished = dayKey(post.publishedAt)
+        const postScheduled = dayKey(post.scheduledAt, zone)
+        const postPublished = dayKey(post.publishedAt, zone)
         return (
           (scheduledDay && scheduledDay === postScheduled) ||
           (publishedDay && publishedDay === postPublished) ||

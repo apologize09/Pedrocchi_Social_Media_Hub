@@ -1,4 +1,3 @@
-import { format, parseISO } from 'date-fns'
 import { useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -14,6 +13,7 @@ import {
   type PostStatus,
 } from '@/domain/enums'
 import { latestMetricValue } from '@/domain/metrics/progress'
+import { datetimeLocalToIso, isoToDatetimeLocal } from '@/domain/time/zoned'
 import { type PlatformTargetDraft } from '@/features/content-planner/lib/targetSync'
 import { createId } from '@/domain/ids'
 import {
@@ -91,23 +91,10 @@ interface PostDetailDrawerProps {
   snapshotsByPost?: Map<string, MetricSnapshot[]>
   creators: Creator[]
   campaigns: Campaign[]
+  timezone: string
   onClose: () => void
   onCreate: (payload: CreatePostPayload) => Promise<void>
   onSave: (payload: SaveContentGroupPayload) => Promise<void>
-}
-
-function toDatetimeLocal(value?: string) {
-  if (!value) return ''
-  try {
-    return format(parseISO(value), "yyyy-MM-dd'T'HH:mm")
-  } catch {
-    return ''
-  }
-}
-
-function fromDatetimeLocal(value: string): string | undefined {
-  if (!value) return undefined
-  return new Date(value).toISOString()
 }
 
 function targetsFromPost(
@@ -187,6 +174,7 @@ export function PostDetailDrawer({
   snapshotsByPost = new Map(),
   creators,
   campaigns,
+  timezone,
   onClose,
   onCreate,
   onSave,
@@ -202,6 +190,7 @@ export function PostDetailDrawer({
       snapshotsByPost={snapshotsByPost}
       creators={creators}
       campaigns={campaigns}
+      timezone={timezone}
       onClose={onClose}
       onCreate={onCreate}
       onSave={onSave}
@@ -216,6 +205,7 @@ function PostDetailDrawerForm({
   snapshotsByPost,
   creators,
   campaigns,
+  timezone,
   onClose,
   onCreate,
   onSave,
@@ -226,6 +216,7 @@ function PostDetailDrawerForm({
   snapshotsByPost: Map<string, MetricSnapshot[]>
   creators: Creator[]
   campaigns: Campaign[]
+  timezone: string
   onClose: () => void
   onCreate: (payload: CreatePostPayload) => Promise<void>
   onSave: (payload: SaveContentGroupPayload) => Promise<void>
@@ -467,11 +458,11 @@ function PostDetailDrawerForm({
               <input
                 type="datetime-local"
                 className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={toDatetimeLocal(draft.scheduledAt)}
+                value={isoToDatetimeLocal(draft.scheduledAt, timezone)}
                 onChange={(event) =>
                   setDraft((prev) => ({
                     ...prev,
-                    scheduledAt: fromDatetimeLocal(event.target.value),
+                    scheduledAt: datetimeLocalToIso(event.target.value, timezone),
                   }))
                 }
               />
@@ -481,11 +472,11 @@ function PostDetailDrawerForm({
               <input
                 type="datetime-local"
                 className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={toDatetimeLocal(draft.publishedAt)}
+                value={isoToDatetimeLocal(draft.publishedAt, timezone)}
                 onChange={(event) =>
                   setDraft((prev) => ({
                     ...prev,
-                    publishedAt: fromDatetimeLocal(event.target.value),
+                    publishedAt: datetimeLocalToIso(event.target.value, timezone),
                   }))
                 }
               />

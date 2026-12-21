@@ -9,6 +9,7 @@ export function applySavedView(
   view: SavedViewId,
   weekStartDay: WeekStartDay,
   reference = new Date(),
+  timeZone = 'UTC',
 ): Post[] {
   switch (view) {
     case 'published':
@@ -18,8 +19,8 @@ export function applySavedView(
     case 'this_week':
       return posts.filter(
         (post) =>
-          isInCurrentWeek(post.scheduledAt, reference, weekStartDay) ||
-          isInCurrentWeek(post.publishedAt, reference, weekStartDay),
+          isInCurrentWeek(post.scheduledAt, reference, weekStartDay, timeZone) ||
+          isInCurrentWeek(post.publishedAt, reference, weekStartDay, timeZone),
       )
     case 'all':
     default:

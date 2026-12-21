@@ -10,7 +10,6 @@ import {
   type SortingState,
   type VisibilityState,
 } from '@tanstack/react-table'
-import { format, parseISO } from 'date-fns'
 import { useMemo, useState } from 'react'
 
 import { getLocalRepositories } from '@/app/services'
@@ -45,25 +44,12 @@ import {
 } from '@/features/content-planner/lib/savedViews'
 import { buildWeeklySummary } from '@/features/content-planner/lib/weeklySummary'
 import { createId } from '@/domain/ids'
+import { datetimeLocalToIso, isoToDatetimeLocal } from '@/domain/time/zoned'
 import { useContentPlannerData } from '@/hooks/useContentPlannerData'
 import { labelContentType, labelPlatform, labelStatus } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 import { cn } from '@/lib/utils'
 import { usePlannerUiStore } from '@/stores/plannerUiStore'
-
-function toDatetimeLocal(value?: string) {
-  if (!value) return ''
-  try {
-    return format(parseISO(value), "yyyy-MM-dd'T'HH:mm")
-  } catch {
-    return ''
-  }
-}
-
-function fromDatetimeLocal(value: string): string | undefined {
-  if (!value) return undefined
-  return new Date(value).toISOString()
-}
 
 export function ContentPlannerPage() {
   const { t } = useLocale()
@@ -75,7 +61,7 @@ export function ContentPlannerPage() {
   const [detailPostId, setDetailPostId] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
 
-  const { creators, campaigns, snapshots, posts, weekStartDay } = data
+  const { creators, campaigns, snapshots, posts, weekStartDay, timezone } = data
   const creatorMap = useMemo(
     () => new Map(creators.map((creator) => [creator.id, creator] as const)),
     [creators],
@@ -95,7 +81,7 @@ export function ContentPlannerPage() {
   }, [snapshots])
 
   const filteredPosts = useMemo(() => {
-    let next = applySavedView(posts, ui.savedView, weekStartDay)
+    let next = applySavedView(posts, ui.savedView, weekStartDay, new Date(), timezone)
     if (ui.platformFilter !== 'all') {
       next = next.filter((post) => post.platform === ui.platformFilter)
     }
@@ -121,6 +107,7 @@ export function ContentPlannerPage() {
     campaignMap,
     creatorMap,
     posts,
+    timezone,
     weekStartDay,
     ui.contentTypeFilter,
     ui.platformFilter,
@@ -135,8 +122,8 @@ export function ContentPlannerPage() {
   }, [filteredPosts, posts])
 
   const weekly = useMemo(
-    () => buildWeeklySummary(posts, snapshots, weekStartDay),
-    [posts, snapshots, weekStartDay],
+    () => buildWeeklySummary(posts, snapshots, weekStartDay, new Date(), timezone),
+    [posts, snapshots, timezone, weekStartDay],
   )
 
   function resolveSelectedPostIds(rowIds: string[] = Object.keys(rowSelection).filter((id) => rowSelection[id])) {
@@ -453,10 +440,10 @@ export function ContentPlannerPage() {
           <input
             type="datetime-local"
             className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={toDatetimeLocal(row.original.primary.scheduledAt)}
+            value={isoToDatetimeLocal(row.original.primary.scheduledAt, timezone)}
             onChange={(event) =>
               void persistRowPatch(row.original, {
-                scheduledAt: fromDatetimeLocal(event.target.value),
+                scheduledAt: datetimeLocalToIso(event.target.value, timezone),
               })
             }
           />
@@ -547,10 +534,10 @@ export function ContentPlannerPage() {
           <input
             type="datetime-local"
             className="w-full rounded border border-border bg-background px-1.5 py-1 text-xs"
-            value={toDatetimeLocal(row.original.primary.publishedAt)}
+            value={isoToDatetimeLocal(row.original.primary.publishedAt, timezone)}
             onChange={(event) =>
               void persistRowPatch(row.original, {
-                publishedAt: fromDatetimeLocal(event.target.value),
+                publishedAt: datetimeLocalToIso(event.target.value, timezone),
               })
             }
           />
@@ -660,7 +647,7 @@ export function ContentPlannerPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers close over latest ui/data via store/hooks
-    [campaigns, creators, snapshotsByPost, t],
+    [campaigns, creators, snapshotsByPost, t, timezone],
   )
 
   const table = useReactTable({
@@ -931,6 +918,7 @@ export function ContentPlannerPage() {
         snapshotsByPost={snapshotsByPost}
         creators={creators}
         campaigns={campaigns}
+        timezone={timezone}
         onClose={() => {
           setDrawerMode('closed')
           setDetailPostId(null)
@@ -945,6 +933,7 @@ export function ContentPlannerPage() {
           onClose={() => setImportOpen(false)}
           workspaceId={data.workspaceId}
           brandId={data.brandId}
+          timezone={data.timezone}
           exportPosts={expandContentGroups(filteredPosts, posts)}
           existingPosts={posts}
           creators={creators}

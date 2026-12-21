@@ -71,6 +71,10 @@ export const messages = {
       weekStartLabel: '周起始（临时默认）',
       monday: '周一',
       sunday: '周日',
+      timezoneHint: '仅日期导入、周期统计、排期展示和本周筛选都按此时区计算。默认仍为 UTC，可在此更改。',
+      saveWorkspace: '保存工作区设置',
+      workspaceSaved: '工作区设置已保存',
+      invalidTimezone: '时区无效',
       backupSection: 'JSON 备份 / 恢复',
       backupWarning:
         '数据保存在当前浏览器本地存储，换设备或清站点数据会丢失。请定期导出备份。',
@@ -618,6 +622,11 @@ export const messages = {
       weekStartLabel: 'Week start (provisional)',
       monday: 'Monday',
       sunday: 'Sunday',
+      timezoneHint:
+        'Date-only imports, period stats, schedule display, and this-week filters use this timezone. The default remains UTC until you change it.',
+      saveWorkspace: 'Save workspace settings',
+      workspaceSaved: 'Workspace settings saved',
+      invalidTimezone: 'Invalid timezone',
       backupSection: 'JSON backup / restore',
       backupWarning:
         'Data stays in this browser only. Clearing site data or switching devices will lose it. Export backups regularly.',

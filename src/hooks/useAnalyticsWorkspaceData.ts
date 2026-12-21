@@ -29,6 +29,7 @@ import {
   type TopPostRow,
   type TrendPoint,
 } from '@/domain/metrics/aggregate'
+import { resolveTimeZone } from '@/domain/time/zoned'
 import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
 import { useLocale } from '@/i18n/useLocale'
 import { useAnalyticsFilterStore } from '@/stores/analyticsFilterStore'
@@ -43,6 +44,7 @@ interface AnalyticsWorkspaceData {
   workspaceId: string | null
   brandId: string | null
   weekStartDay: 0 | 1
+  timezone: string
   rangeLabel: string
   publishedInRange: Post[]
   plannedInRange: Post[]
@@ -131,6 +133,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
   }, [bootstrap.error, bootstrap.status])
 
   const weekStartDay = (bootstrap.data?.workspace.weekStartDay ?? 1) as 0 | 1
+  const timezone = resolveTimeZone(bootstrap.data?.workspace.timezone)
 
   const computed = useMemo(() => {
     const range = resolveDateRange(
@@ -139,8 +142,9 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
       filters.customEnd || undefined,
       new Date(),
       weekStartDay,
+      timezone,
     )
-    const previous = previousEquivalentRange(range)
+    const previous = previousEquivalentRange(range, timezone)
     const analyticsFilters = {
       platform: filters.platform,
       contentType: filters.contentType,
@@ -204,6 +208,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
         range,
         filters.granularity,
         weekStartDay,
+        timezone,
       ),
       topPosts: topPostsByMetric(
         publishedInRange,
@@ -217,7 +222,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
         sortBy: filters.creatorSortBy,
       }),
       upcoming: groupContentItems(
-        upcomingSchedule(filterPosts(posts, analyticsFilters), new Date(), 7),
+        upcomingSchedule(filterPosts(posts, analyticsFilters), new Date(), 7, timezone),
       ),
       attention: groupContentItems(needsAttentionPosts(filterPosts(posts, analyticsFilters))),
     }
@@ -238,6 +243,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
     posts,
     snapshots,
     t.planner.unassigned,
+    timezone,
     weekStartDay,
   ])
 
@@ -260,6 +266,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
     workspaceId: bootstrap.data?.workspace.id ?? null,
     brandId: bootstrap.data?.brand.id ?? null,
     weekStartDay,
+    timezone,
     refresh,
     ...computed,
   }

@@ -1,4 +1,3 @@
-import { format, parseISO } from 'date-fns'
 import type { ReactNode } from 'react'
 
 import type { ContentType, Platform } from '@/domain/enums'
@@ -8,6 +7,7 @@ import { formatMetric, formatPercent } from '@/features/analytics/components/for
 import { GroupBars } from '@/features/analytics/components/GroupBars'
 import { KpiCard } from '@/features/analytics/components/KpiCard'
 import { TrendChart } from '@/features/analytics/components/TrendChart'
+import { formatZoned } from '@/domain/time/zoned'
 import { useAnalyticsWorkspaceData } from '@/hooks/useAnalyticsWorkspaceData'
 import { labelContentType, labelPlatform, labelStatus } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
@@ -121,7 +121,7 @@ export function OverviewPage() {
                     <p className="text-xs text-muted-foreground">
                       {post.platforms.map((platform) => labelPlatform(t, platform)).join(' · ')}
                       {post.publishedAt
-                        ? ` · ${format(parseISO(post.publishedAt), 'yyyy-MM-dd')}`
+                        ? ` · ${formatZoned(post.publishedAt, data.timezone, 'yyyy-MM-dd')}`
                         : ''}
                     </p>
                   </div>
@@ -150,7 +150,7 @@ export function OverviewPage() {
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {item.scheduledAt
-                      ? format(parseISO(item.scheduledAt), 'MM-dd HH:mm')
+                      ? formatZoned(item.scheduledAt, data.timezone, 'MM-dd HH:mm')
                       : '—'}
                   </span>
                 </li>

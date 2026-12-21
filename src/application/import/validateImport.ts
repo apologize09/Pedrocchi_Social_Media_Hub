@@ -52,6 +52,7 @@ function resolvePlatforms(
 export function normalizeImportRows(
   rows: Record<string, string>[],
   mapping: ColumnMapping,
+  timeZone = 'UTC',
 ): NormalizedImportRow[] {
   return rows.map((row, index) => {
     const source = applyMapping(row, mapping)
@@ -97,7 +98,7 @@ export function normalizeImportRows(
     }
 
     for (const field of ['scheduledAt', 'publishedAt'] as const) {
-      const parsed = normalizeDate(source[field])
+      const parsed = normalizeDate(source[field], timeZone)
       if (!parsed) continue
       if ('error' in parsed) {
         pushIssue(issues, 'error', parsed.error, field)

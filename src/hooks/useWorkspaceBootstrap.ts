@@ -53,6 +53,10 @@ export function resetWorkspaceReadyForTests(): void {
   workspaceReadyPromise = null
 }
 
+export function invalidateWorkspaceBootstrap(): void {
+  workspaceReadyPromise = null
+}
+
 export function useWorkspaceBootstrap(): BootstrapState {
   const [state, setState] = useState<BootstrapState>({
     status: 'loading',

@@ -1,4 +1,3 @@
-import { format, parseISO } from 'date-fns'
 import type { ContentType, Platform } from '@/domain/enums'
 import type { GroupMetricRow, TopPostRow } from '@/domain/metrics/aggregate'
 import { AnalyticsFilterBar } from '@/features/analytics/components/AnalyticsFilterBar'
@@ -7,6 +6,7 @@ import { formatMetric, formatPercent } from '@/features/analytics/components/for
 import { GroupBars } from '@/features/analytics/components/GroupBars'
 import { KpiCard } from '@/features/analytics/components/KpiCard'
 import { TrendChart } from '@/features/analytics/components/TrendChart'
+import { formatZoned } from '@/domain/time/zoned'
 import { useAnalyticsWorkspaceData } from '@/hooks/useAnalyticsWorkspaceData'
 import { labelContentType, labelPlatform } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
@@ -125,7 +125,7 @@ export function AnalyticsPage() {
         />
       </div>
 
-      <TopContentTable rows={data.topPosts} empty={t.analytics.empty} />
+      <TopContentTable rows={data.topPosts} empty={t.analytics.empty} timezone={data.timezone} />
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.analytics.sections.creatorRanking}</h3>
@@ -200,7 +200,15 @@ export function AnalyticsPage() {
   )
 }
 
-function TopContentTable({ rows, empty }: { rows: TopPostRow[]; empty: string }) {
+function TopContentTable({
+  rows,
+  empty,
+  timezone,
+}: {
+  rows: TopPostRow[]
+  empty: string
+  timezone: string
+}) {
   const { t } = useLocale()
   return (
     <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
@@ -232,7 +240,7 @@ function TopContentTable({ rows, empty }: { rows: TopPostRow[]; empty: string })
                   </td>
                   <td className="px-2 py-1.5 tabular-nums">{formatMetric(row.metricValue)}</td>
                   <td className="px-2 py-1.5 tabular-nums text-muted-foreground">
-                    {row.publishedAt ? format(parseISO(row.publishedAt), 'yyyy-MM-dd') : '—'}
+                    {row.publishedAt ? formatZoned(row.publishedAt, timezone, 'yyyy-MM-dd') : '—'}
                   </td>
                 </tr>
               ))

@@ -531,4 +531,51 @@ describe('import/export pipeline', () => {
     expect(snapshots.filter((item) => item.metricKey === 'views')).toHaveLength(1)
     expect(snapshots.filter((item) => item.metricKey === 'reach')).toHaveLength(0)
   })
+
+  it('stores date-only imports as midnight in the workspace timezone', () => {
+    const csv = 'title,platform,scheduledAt\nDate Only,instagram,2026-12-21\n'
+    const workbook = parseCsvText(csv)
+    const mapping = autoMapColumns(workbook.sheets[0].headers)
+
+    const utcRows = normalizeImportRows(workbook.sheets[0].rows, mapping, 'UTC')
+    expect(utcRows[0]?.scheduledAt).toBe('2026-12-21T00:00:00.000Z')
+
+    const shanghaiRows = normalizeImportRows(workbook.sheets[0].rows, mapping, 'Asia/Shanghai')
+    expect(shanghaiRows[0]?.scheduledAt).toBe('2026-12-20T16:00:00.000Z')
+  })
+
+  it('matches duplicate dates on the workspace calendar day', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+    const existing = await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      title: 'Shanghai Day',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'planned',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+      scheduledAt: '2026-12-20T16:00:00.000Z',
+    })
+
+    const csv = 'title,platform,scheduledAt\nShanghai Day,instagram,2026-12-21\n'
+    const workbook = parseCsvText(csv)
+    const mapping = autoMapColumns(workbook.sheets[0].headers)
+    const shanghaiRows = detectDuplicates(
+      normalizeImportRows(workbook.sheets[0].rows, mapping, 'Asia/Shanghai'),
+      [existing],
+      'Asia/Shanghai',
+    )
+    expect(shanghaiRows[0]?.match?.reason).toBe('title+platform+date')
+
+    const utcRows = detectDuplicates(
+      normalizeImportRows(workbook.sheets[0].rows, mapping, 'UTC'),
+      [existing],
+      'UTC',
+    )
+    expect(utcRows[0]?.match).toBeUndefined()
+  })
 })
