@@ -161,10 +161,7 @@ export function TargetProgressGroup({
   }
 
   useLayoutEffect(() => {
-    if (!expanded) {
-      setPanelPos(null)
-      return
-    }
+    if (!expanded) return
     updatePanelPosition()
   }, [expanded, withData, missing])
 

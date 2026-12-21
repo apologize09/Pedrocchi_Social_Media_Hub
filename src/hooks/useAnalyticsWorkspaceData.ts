@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { getLocalRepositories } from '@/app/services'
+import { listAllPosts } from '@/application/posts/listAllPosts'
 import type { Campaign, Creator, MetricSnapshot, Post } from '@/domain/entities'
 import {
   buildTrendSeries,
@@ -87,18 +88,16 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
     try {
       const repos = getLocalRepositories()
       const { workspace, brand } = bootstrap.data
-      const [postPage, creatorList, campaignList, snapshotList] = await Promise.all([
-        repos.posts.list({
+      const [postItems, creatorList, campaignList, snapshotList] = await Promise.all([
+        listAllPosts(repos.posts, {
           workspaceId: workspace.id,
           brandId: brand.id,
-          page: 1,
-          pageSize: 5000,
         }),
         repos.creators.listByBrand(brand.id),
         repos.campaigns.listByBrand(brand.id),
         repos.metricSnapshots.listByBrand(brand.id),
       ])
-      setPosts(postPage.items)
+      setPosts(postItems)
       setCreators(creatorList)
       setCampaigns(campaignList)
       setSnapshots(snapshotList)

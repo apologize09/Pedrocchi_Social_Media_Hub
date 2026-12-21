@@ -87,7 +87,7 @@ export const messages = {
       counts: '记录数量',
       demoSection: '演示数据',
       demoWarning:
-        '空工作区打开时会自动写入带 [demo] 标记的创作者、活动、帖子与指标。也可在此手动加载；已有演示数据不会被覆盖。',
+        '首次创建本地工作区时会自动写入带 [demo] 标记的创作者、活动、帖子与指标。清空内容后不会自动重建，可在此手动加载；已有演示数据不会被覆盖。',
       loadDemo: '加载演示数据',
       confirmLoadDemo: '确认加载演示数据？标题与备注会带 [demo] 标记。',
       demoLoaded: '演示数据已加载',

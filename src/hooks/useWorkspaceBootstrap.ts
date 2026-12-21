@@ -26,8 +26,9 @@ async function prepareWorkspace(): Promise<BootstrappedPreviewWorkspace> {
   const repos = getLocalRepositories()
   const boot = await bootstrapLocalWorkspace(repos)
 
-  // Unit tests keep an empty workspace unless a case seeds explicitly.
-  if (import.meta.env.MODE !== 'test') {
+  // Seed labeled demo data only when the local workspace is created for the first time.
+  // Reloading an emptied workspace must not recreate demo records.
+  if (import.meta.env.MODE !== 'test' && boot.created) {
     await seedDemoIfWorkspaceEmpty(repos, {
       workspaceId: boot.workspace.id,
       brandId: boot.brand.id,
