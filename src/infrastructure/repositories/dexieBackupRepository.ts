@@ -1,10 +1,5 @@
 import type { BackupRepository } from '@/application/ports'
-import { nowIso } from '@/domain/ids'
-import {
-  BACKUP_SCHEMA_VERSION,
-  type WorkspaceBackup,
-  workspaceBackupSchema,
-} from '@/domain/schemas/entities'
+import type { BackupRecords } from '@/domain/schemas/entities'
 import type { PedrocchiDatabase } from '@/infrastructure/database/db'
 
 export function createDexieBackupRepository(db: PedrocchiDatabase): BackupRepository {
@@ -16,9 +11,7 @@ export function createDexieBackupRepository(db: PedrocchiDatabase): BackupReposi
         throw new Error('No workspace available to export')
       }
 
-      const backup: WorkspaceBackup = {
-        schemaVersion: BACKUP_SCHEMA_VERSION,
-        exportedAt: nowIso(),
+      const records: BackupRecords = {
         workspace,
         brands: await db.brands.toArray(),
         posts: await db.posts.toArray(),
@@ -29,7 +22,7 @@ export function createDexieBackupRepository(db: PedrocchiDatabase): BackupReposi
         tags: await db.tags.toArray(),
       }
 
-      return workspaceBackupSchema.parse(backup)
+      return records
     },
 
     previewBackup(backup) {
@@ -45,8 +38,6 @@ export function createDexieBackupRepository(db: PedrocchiDatabase): BackupReposi
     },
 
     async restoreBackup(backup) {
-      const parsed = workspaceBackupSchema.parse(backup)
-
       await db.transaction(
         'rw',
         [
@@ -71,14 +62,14 @@ export function createDexieBackupRepository(db: PedrocchiDatabase): BackupReposi
             db.tags.clear(),
           ])
 
-          await db.workspaces.add(parsed.workspace)
-          await db.brands.bulkAdd(parsed.brands)
-          await db.posts.bulkAdd(parsed.posts)
-          await db.metricSnapshots.bulkAdd(parsed.metricSnapshots)
-          await db.creators.bulkAdd(parsed.creators)
-          await db.campaigns.bulkAdd(parsed.campaigns)
-          await db.assets.bulkAdd(parsed.assets)
-          await db.tags.bulkAdd(parsed.tags)
+          await db.workspaces.add(backup.workspace)
+          await db.brands.bulkAdd(backup.brands)
+          await db.posts.bulkAdd(backup.posts)
+          await db.metricSnapshots.bulkAdd(backup.metricSnapshots)
+          await db.creators.bulkAdd(backup.creators)
+          await db.campaigns.bulkAdd(backup.campaigns)
+          await db.assets.bulkAdd(backup.assets)
+          await db.tags.bulkAdd(backup.tags)
         },
       )
     },

@@ -77,4 +77,48 @@ describe('domain schemas', () => {
 
     expect(result.success).toBe(true)
   })
+
+  it('parses a schemaVersion 2 backup payload', () => {
+    const exportedAt = nowIso()
+    const result = parseWorkspaceBackup({
+      schemaVersion: 2,
+      appVersion: '0.0.0',
+      checksum: 'a'.repeat(64),
+      counts: {
+        brands: 1,
+        posts: 0,
+        metricSnapshots: 0,
+        creators: 0,
+        campaigns: 0,
+        assets: 0,
+        tags: 0,
+      },
+      exportedAt,
+      workspace: {
+        id: 'w1',
+        name: 'Pedrocchi Local Workspace',
+        timezone: 'UTC',
+        weekStartDay: 1,
+        createdAt: exportedAt,
+        updatedAt: exportedAt,
+      },
+      brands: [
+        {
+          id: 'b1',
+          workspaceId: 'w1',
+          name: 'Pedrocchi',
+          createdAt: exportedAt,
+          updatedAt: exportedAt,
+        },
+      ],
+      posts: [],
+      metricSnapshots: [],
+      creators: [],
+      campaigns: [],
+      assets: [],
+      tags: [],
+    })
+
+    expect(result.success).toBe(true)
+  })
 })

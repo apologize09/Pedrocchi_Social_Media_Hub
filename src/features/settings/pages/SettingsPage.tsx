@@ -8,10 +8,15 @@ import {
   type BackupPreview,
 } from '@/application/backup/workspaceBackup'
 import { seedDemoData } from '@/application/demo/seedDemoData'
-import type { WorkspaceBackup } from '@/domain/schemas/entities'
+import { downloadBlob } from '@/application/export/exportPosts'
+import type { AnyWorkspaceBackup, BackupCounts } from '@/domain/schemas/entities'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
 import { useLocale } from '@/i18n/useLocale'
+
+function formatCounts(counts: BackupCounts): string {
+  return `posts ${counts.posts}, metrics ${counts.metricSnapshots}, creators ${counts.creators}, campaigns ${counts.campaigns}`
+}
 
 export function SettingsPage() {
   const { t } = useLocale()
@@ -19,8 +24,9 @@ export function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [pendingBackup, setPendingBackup] = useState<WorkspaceBackup | null>(null)
+  const [pendingBackup, setPendingBackup] = useState<AnyWorkspaceBackup | null>(null)
   const [preview, setPreview] = useState<BackupPreview | null>(null)
+  const [currentCounts, setCurrentCounts] = useState<BackupCounts | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function handleExport() {
@@ -28,13 +34,10 @@ export function SettingsPage() {
     setError(null)
     try {
       const json = await exportWorkspaceBackupJson(getLocalRepositories())
-      const blob = new Blob([json], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `pedrocchi-backup-${new Date().toISOString().slice(0, 10)}.json`
-      anchor.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(
+        `pedrocchi-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        new Blob([json], { type: 'application/json' }),
+      )
       setMessage(t.settings.exportSuccess)
     } catch (err) {
       setError(err instanceof Error ? err.message : t.settings.invalidBackup)
@@ -48,18 +51,29 @@ export function SettingsPage() {
     setError(null)
     setPendingBackup(null)
     setPreview(null)
+    setCurrentCounts(null)
     if (!file) return
 
     try {
       const text = await file.text()
       const parsedJson: unknown = JSON.parse(text)
-      const validated = validateBackupPayload(parsedJson)
+      const validated = await validateBackupPayload(parsedJson)
       if (!validated.ok) {
         setError(`${t.settings.invalidBackup}: ${validated.error}`)
         return
       }
+      const current = await getLocalRepositories().backup.exportBackup()
       setPendingBackup(validated.backup)
       setPreview(validated.preview)
+      setCurrentCounts({
+        brands: current.brands.length,
+        posts: current.posts.length,
+        metricSnapshots: current.metricSnapshots.length,
+        creators: current.creators.length,
+        campaigns: current.campaigns.length,
+        assets: current.assets.length,
+        tags: current.tags.length,
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : t.settings.invalidBackup)
     }
@@ -70,11 +84,20 @@ export function SettingsPage() {
     setBusy(true)
     setError(null)
     try {
-      await restoreWorkspaceBackup(getLocalRepositories(), pendingBackup, true)
-      setMessage(t.settings.restoreSuccess)
+      const repos = getLocalRepositories()
+      const preRestoreJson = await exportWorkspaceBackupJson(repos)
+      downloadBlob(
+        `pedrocchi-pre-restore-${new Date().toISOString().slice(0, 10)}.json`,
+        new Blob([preRestoreJson], { type: 'application/json' }),
+      )
+      await restoreWorkspaceBackup(repos, pendingBackup, true)
+      setMessage(`${t.settings.restoreSuccess} · ${t.settings.preRestoreDownloaded}`)
       setPendingBackup(null)
       setPreview(null)
-      window.location.reload()
+      setCurrentCounts(null)
+      window.setTimeout(() => {
+        window.location.reload()
+      }, 600)
     } catch (err) {
       setError(err instanceof Error ? err.message : t.settings.invalidBackup)
     } finally {
@@ -210,17 +233,30 @@ export function SettingsPage() {
                 {t.settings.schemaVersion}: {preview.schemaVersion}
               </li>
               <li>
+                {t.settings.appVersion}: {preview.appVersion ?? '—'}
+              </li>
+              <li>
                 {t.settings.exportedAt}: {preview.exportedAt}
               </li>
               <li>
                 {t.settings.workspaceLabel}: {preview.workspaceName}
               </li>
               <li>
-                {t.settings.counts}: posts {preview.counts.posts}, metrics{' '}
-                {preview.counts.metricSnapshots}, creators {preview.counts.creators}, campaigns{' '}
-                {preview.counts.campaigns}
+                {t.settings.checksum}:{' '}
+                {preview.checksumVerified
+                  ? t.settings.checksumVerified
+                  : t.settings.checksumLegacy}
               </li>
+              <li>
+                {t.settings.counts}: {formatCounts(preview.counts)}
+              </li>
+              {currentCounts && (
+                <li>
+                  {t.settings.currentCounts}: {formatCounts(currentCounts)}
+                </li>
+              )}
             </ul>
+            <p className="mt-3 text-sm text-muted-foreground">{t.settings.replaceWarning}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button onClick={() => void handleConfirmRestore()} disabled={busy}>
                 {t.settings.confirmRestore}
@@ -231,6 +267,7 @@ export function SettingsPage() {
                 onClick={() => {
                   setPendingBackup(null)
                   setPreview(null)
+                  setCurrentCounts(null)
                 }}
               >
                 {t.settings.cancelRestore}

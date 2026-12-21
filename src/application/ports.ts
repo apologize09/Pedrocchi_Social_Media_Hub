@@ -8,7 +8,7 @@ import type {
   Tag,
   Workspace,
 } from '@/domain/entities'
-import type { WorkspaceBackup } from '@/domain/schemas/entities'
+import type { BackupRecords } from '@/domain/schemas/entities'
 
 export interface PaginatedResult<T> {
   items: T[]
@@ -98,9 +98,9 @@ export interface TagRepository {
 }
 
 export interface BackupRepository {
-  exportBackup(): Promise<WorkspaceBackup>
-  restoreBackup(backup: WorkspaceBackup): Promise<void>
-  previewBackup(backup: WorkspaceBackup): {
+  exportBackup(): Promise<BackupRecords>
+  restoreBackup(backup: BackupRecords): Promise<void>
+  previewBackup(backup: BackupRecords): {
     brands: number
     posts: number
     metricSnapshots: number

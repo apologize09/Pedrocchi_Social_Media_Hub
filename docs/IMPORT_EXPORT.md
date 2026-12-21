@@ -71,8 +71,9 @@ Never silently overwrite. Show match reason and existing record summary.
 - Export respects active filters and visible columns when user chooses “current view”.
 - Full export option includes all non-deleted records and relevant metric snapshots.
 - Include a generated timestamp and selected filters in metadata where format permits.
-- JSON backup includes schema version and export version.
-- Restore must validate the complete payload and preview counts before replacing/merging.
+- JSON backup includes schema version, app version, export timestamp, record counts and checksum.
+- Restore must validate the complete payload, checksum and counts, then preview counts before replacing.
+- Confirming restore downloads a pre-restore backup of the current workspace, writes the incoming backup, then verifies restored counts. A failed verification rolls the workspace back.
 - Never silently wipe current data during restore.
 
 ## 7. Acceptance tests

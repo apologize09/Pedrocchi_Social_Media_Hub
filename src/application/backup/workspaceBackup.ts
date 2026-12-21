@@ -1,32 +1,84 @@
 import type { AppRepositories } from '@/application/ports'
 import {
+  APP_VERSION,
+  computeBackupChecksum,
+  countBackupRecords,
+  countsMatch,
+  isLegacyBackup,
+} from '@/domain/backup/integrity'
+import { nowIso } from '@/domain/ids'
+import {
+  BACKUP_SCHEMA_VERSION,
   parseWorkspaceBackup,
+  type AnyWorkspaceBackup,
+  type BackupCounts,
+  type BackupRecords,
   type WorkspaceBackup,
 } from '@/domain/schemas/entities'
 
+
 export interface BackupPreview {
   schemaVersion: number
+  appVersion: string | null
   exportedAt: string
   workspaceName: string
-  counts: {
-    brands: number
-    posts: number
-    metricSnapshots: number
-    creators: number
-    campaigns: number
-    assets: number
-    tags: number
+  checksumVerified: boolean
+  legacy: boolean
+  counts: BackupCounts
+}
+
+function recordsOf(backup: AnyWorkspaceBackup | BackupRecords): BackupRecords {
+  return {
+    workspace: backup.workspace,
+    brands: backup.brands,
+    posts: backup.posts,
+    metricSnapshots: backup.metricSnapshots,
+    creators: backup.creators,
+    campaigns: backup.campaigns,
+    assets: backup.assets,
+    tags: backup.tags,
+  }
+}
+
+export async function buildWorkspaceBackup(repos: AppRepositories): Promise<WorkspaceBackup> {
+  const current = await repos.backup.exportBackup()
+  const unsigned: Omit<WorkspaceBackup, 'checksum'> = {
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    appVersion: APP_VERSION,
+    exportedAt: nowIso(),
+    counts: countBackupRecords(current),
+    ...recordsOf(current),
+  }
+  return {
+    ...unsigned,
+    checksum: await computeBackupChecksum(unsigned),
   }
 }
 
 export async function exportWorkspaceBackupJson(repos: AppRepositories): Promise<string> {
-  const backup = await repos.backup.exportBackup()
+  const backup = await buildWorkspaceBackup(repos)
   return `${JSON.stringify(backup, null, 2)}\n`
 }
 
-export function validateBackupPayload(input: unknown):
-  | { ok: true; backup: WorkspaceBackup; preview: BackupPreview }
-  | { ok: false; error: string } {
+function previewFromBackup(
+  backup: AnyWorkspaceBackup,
+  checksumVerified: boolean,
+): BackupPreview {
+  return {
+    schemaVersion: backup.schemaVersion,
+    appVersion: isLegacyBackup(backup) ? null : backup.appVersion,
+    exportedAt: backup.exportedAt,
+    workspaceName: backup.workspace.name,
+    checksumVerified,
+    legacy: isLegacyBackup(backup),
+    counts: countBackupRecords(backup),
+  }
+}
+
+export async function validateBackupPayload(input: unknown): Promise<
+  | { ok: true; backup: AnyWorkspaceBackup; preview: BackupPreview }
+  | { ok: false; error: string }
+> {
   const parsed = parseWorkspaceBackup(input)
   if (!parsed.success) {
     return {
@@ -36,40 +88,65 @@ export function validateBackupPayload(input: unknown):
   }
 
   const backup = parsed.data
+  const actualCounts = countBackupRecords(backup)
+
+  if (isLegacyBackup(backup)) {
+    return {
+      ok: true,
+      backup,
+      preview: previewFromBackup(backup, false),
+    }
+  }
+
+  if (!countsMatch(backup.counts, actualCounts)) {
+    return { ok: false, error: 'Backup record counts do not match payload contents' }
+  }
+
+  const { checksum, ...unsigned } = backup
+  const expected = await computeBackupChecksum(unsigned)
+  if (expected !== checksum) {
+    return { ok: false, error: 'Backup checksum mismatch' }
+  }
+
   return {
     ok: true,
     backup,
-    preview: {
-      schemaVersion: backup.schemaVersion,
-      exportedAt: backup.exportedAt,
-      workspaceName: backup.workspace.name,
-      counts: {
-        brands: backup.brands.length,
-        posts: backup.posts.length,
-        metricSnapshots: backup.metricSnapshots.length,
-        creators: backup.creators.length,
-        campaigns: backup.campaigns.length,
-        assets: backup.assets.length,
-        tags: backup.tags.length,
-      },
-    },
+    preview: previewFromBackup(backup, true),
   }
 }
 
 export async function restoreWorkspaceBackup(
   repos: AppRepositories,
-  backup: WorkspaceBackup,
+  backup: AnyWorkspaceBackup,
   confirmed: boolean,
-): Promise<BackupPreview> {
+): Promise<{ preview: BackupPreview; preRestoreJson: string }> {
   if (!confirmed) {
     throw new Error('Restore requires explicit confirmation')
   }
 
-  const validated = validateBackupPayload(backup)
+  const validated = await validateBackupPayload(backup)
   if (!validated.ok) {
     throw new Error(validated.error)
   }
 
-  await repos.backup.restoreBackup(validated.backup)
-  return validated.preview
+  const preRestore = await buildWorkspaceBackup(repos)
+  const preRestoreJson = `${JSON.stringify(preRestore, null, 2)}\n`
+  const previousRecords = recordsOf(preRestore)
+
+  try {
+    await repos.backup.restoreBackup(recordsOf(validated.backup))
+    const restored = await repos.backup.exportBackup()
+    const actualCounts = countBackupRecords(restored)
+    if (!countsMatch(validated.preview.counts, actualCounts)) {
+      throw new Error('Restored record counts do not match the backup preview')
+    }
+    if (restored.workspace.id !== validated.backup.workspace.id) {
+      throw new Error('Restored workspace does not match the backup')
+    }
+  } catch (error) {
+    await repos.backup.restoreBackup(previousRecords)
+    throw error instanceof Error ? error : new Error('Restore failed and was rolled back')
+  }
+
+  return { preview: validated.preview, preRestoreJson }
 }
