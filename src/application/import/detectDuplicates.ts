@@ -29,7 +29,10 @@ export function detectDuplicates(
     }
 
     if (!match && row.postUrl) {
-      const found = existingPosts.find((post) => post.postUrl === row.postUrl)
+      const found = existingPosts.find(
+        (post) =>
+          post.postUrl === row.postUrl && (!row.platform || post.platform === row.platform),
+      )
       if (found) {
         match = {
           postId: found.id,

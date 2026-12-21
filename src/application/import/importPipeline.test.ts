@@ -6,6 +6,7 @@ import { detectDuplicates } from '@/application/import/detectDuplicates'
 import { autoMapColumns } from '@/application/import/mapColumns'
 import { normalizeImportRows } from '@/application/import/validateImport'
 import { bootstrapLocalWorkspace } from '@/application/workspace/bootstrapLocalWorkspace'
+import { createId } from '@/domain/ids'
 import { parseCsvText } from '@/infrastructure/importers/parseTabular'
 import { resetDatabaseForTests } from '@/infrastructure/database/db'
 import { createLocalRepositories } from '@/infrastructure/repositories/createLocalRepositories'
@@ -316,13 +317,190 @@ describe('import/export pipeline', () => {
     const snapshots = await repos.metricSnapshots.listByBrand(brand.id)
     const exported = exportPostsToCsv(posts, creators, campaigns, snapshots)
     expect(exported).toContain('contentGroupId')
+    expect(exported).toContain('platform')
     expect(exported).toContain('platforms')
-    expect(exported).not.toMatch(/(^|,)platform(,|\r|\n)/)
     expect(exported).toContain('targetMetrics')
     expect(exported).toContain('views:1000;reach:500')
-    // One content-group row, not one row per platform post.
-    expect(exported.trim().split(/\r?\n/)).toHaveLength(2)
-    expect(exported).toMatch(/instagram,tiktok|tiktok,instagram/)
+    // One row per platform post, still grouped by contentGroupId.
+    expect(exported.trim().split(/\r?\n/)).toHaveLength(3)
+    expect(exported).toMatch(/instagram/)
+    expect(exported).toMatch(/tiktok/)
+  })
+
+  it('round-trips multi-platform posts without collapsing URLs or metrics', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+    const groupId = 'group-cross-1'
+
+    const instagram = await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      contentGroupId: groupId,
+      title: 'Cross Launch',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'published',
+      publishedAt: '2026-12-19T14:00:00.000Z',
+      hashtags: ['cross'],
+      assetIds: [],
+      assetLinks: [],
+      postUrl: 'https://example.com/cross-instagram',
+      notes: '[importKey:cross-ig]',
+      targetMetricKey: 'views',
+      targetMetricValue: 5000,
+      targetMetrics: [
+        { metricKey: 'views', metricValue: 5000 },
+        { metricKey: 'reach', metricValue: 3500 },
+      ],
+    })
+    const youtube = await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      contentGroupId: groupId,
+      title: 'Cross Launch',
+      platform: 'youtube',
+      contentType: 'reel',
+      status: 'published',
+      publishedAt: '2026-12-19T15:00:00.000Z',
+      hashtags: ['cross'],
+      assetIds: [],
+      assetLinks: [],
+      postUrl: 'https://example.com/cross-youtube',
+      notes: '[importKey:cross-yt]',
+      targetMetricKey: 'views',
+      targetMetricValue: 10000,
+      targetMetrics: [{ metricKey: 'views', metricValue: 10000 }],
+    })
+
+    const now = '2026-12-19T16:00:00.000Z'
+    await repos.metricSnapshots.create({
+      id: createId(),
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      postId: instagram.id,
+      platform: 'instagram',
+      metricKey: 'views',
+      metricValue: 6400,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
+    await repos.metricSnapshots.create({
+      id: createId(),
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      postId: instagram.id,
+      platform: 'instagram',
+      metricKey: 'impressions',
+      metricValue: 7100,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
+    await repos.metricSnapshots.create({
+      id: createId(),
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      postId: youtube.id,
+      platform: 'youtube',
+      metricKey: 'views',
+      metricValue: 11200,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
+
+    const creators = await repos.creators.listByBrand(brand.id)
+    const campaigns = await repos.campaigns.listByBrand(brand.id)
+    const snapshots = await repos.metricSnapshots.listByBrand(brand.id)
+    const exported = exportPostsToCsv(
+      [instagram, youtube],
+      creators,
+      campaigns,
+      snapshots,
+    )
+    const lines = exported.trim().split(/\r?\n/)
+    expect(lines).toHaveLength(3)
+    expect(exported).toContain('https://example.com/cross-instagram')
+    expect(exported).toContain('https://example.com/cross-youtube')
+    expect(exported).toContain('6400')
+    expect(exported).toContain('11200')
+    expect(exported).toContain('7100')
+    expect(exported).not.toContain('17600')
+
+    const reimportBook = parseCsvText(exported)
+    const reMap = autoMapColumns(reimportBook.sheets[0]!.headers)
+    const { expandMultiPlatformImportRows } = await import('@/application/import/validateImport')
+    const reRows = expandMultiPlatformImportRows(
+      normalizeImportRows(reimportBook.sheets[0]!.rows, reMap),
+    )
+    expect(reRows).toHaveLength(2)
+
+    const skipDupes = detectDuplicates(
+      reRows,
+      (await repos.posts.list({ workspaceId: workspace.id })).items,
+    )
+    const skipped = await commitImport({
+      repos,
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      rows: skipDupes,
+      strategy: 'skip',
+      confirmed: true,
+    })
+    expect(skipped.skipped).toBe(2)
+    expect(skipped.created).toBe(0)
+
+    const freshDb = await resetDatabaseForTests()
+    const freshRepos = createLocalRepositories(freshDb)
+    const fresh = await bootstrapLocalWorkspace(freshRepos)
+    const created = await commitImport({
+      repos: freshRepos,
+      workspaceId: fresh.workspace.id,
+      brandId: fresh.brand.id,
+      rows: reRows,
+      strategy: 'skip',
+      confirmed: true,
+    })
+    expect(created.created).toBe(2)
+
+    const restored = (await freshRepos.posts.list({ workspaceId: fresh.workspace.id })).items
+    expect(restored).toHaveLength(2)
+    expect(new Set(restored.map((post) => post.contentGroupId))).toEqual(new Set([groupId]))
+    const restoredIg = restored.find((post) => post.platform === 'instagram')
+    const restoredYt = restored.find((post) => post.platform === 'youtube')
+    expect(restoredIg?.postUrl).toBe('https://example.com/cross-instagram')
+    expect(restoredYt?.postUrl).toBe('https://example.com/cross-youtube')
+    expect(restoredIg?.publishedAt).toBe('2026-12-19T14:00:00.000Z')
+    expect(restoredYt?.publishedAt).toBe('2026-12-19T15:00:00.000Z')
+    expect(restoredIg?.targetMetrics?.map((item) => item.metricKey).sort()).toEqual([
+      'reach',
+      'views',
+    ])
+    expect(restoredYt?.targetMetrics).toEqual([{ metricKey: 'views', metricValue: 10000 }])
+
+    const restoredSnaps = await freshRepos.metricSnapshots.listByBrand(fresh.brand.id)
+    expect(
+      restoredSnaps.find(
+        (snap) => snap.postId === restoredIg?.id && snap.metricKey === 'views',
+      )?.metricValue,
+    ).toBe(6400)
+    expect(
+      restoredSnaps.find(
+        (snap) => snap.postId === restoredIg?.id && snap.metricKey === 'impressions',
+      )?.metricValue,
+    ).toBe(7100)
+    expect(
+      restoredSnaps.find(
+        (snap) => snap.postId === restoredYt?.id && snap.metricKey === 'views',
+      )?.metricValue,
+    ).toBe(11200)
+    expect(
+      restoredSnaps.some(
+        (snap) => snap.postId === restoredYt?.id && snap.metricKey === 'impressions',
+      ),
+    ).toBe(false)
   })
 
   it('stores metric snapshots from import without treating empty as zero', async () => {
