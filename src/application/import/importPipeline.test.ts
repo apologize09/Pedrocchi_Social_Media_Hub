@@ -164,6 +164,100 @@ describe('import/export pipeline', () => {
     expect(finalList.total).toBe(afterImport.total)
   })
 
+  it('update strategy keeps omitted optional fields on the matched post', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+
+    const existing = await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      title: 'Keep Caption',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'published',
+      caption: 'Original caption',
+      hashtags: ['keep'],
+      assetIds: [],
+      assetLinks: [],
+      postUrl: 'https://example.com/keep',
+      publishedAt: '2026-11-10T10:00:00.000Z',
+      notes: '[externalId:keep-caption]',
+    })
+
+    const csv = [
+      'title,platform,externalId,views',
+      'Keep Caption Updated,instagram,keep-caption,80',
+    ].join('\n')
+    const workbook = parseCsvText(csv)
+    const mapping = autoMapColumns(workbook.sheets[0].headers)
+    const normalized = normalizeImportRows(workbook.sheets[0].rows, mapping)
+    const withDupes = detectDuplicates(normalized, [existing])
+
+    const result = await commitImport({
+      repos,
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      rows: withDupes,
+      strategy: 'update',
+      confirmed: true,
+    })
+    expect(result.updated).toBe(1)
+
+    const saved = await repos.posts.getById(existing.id)
+    expect(saved?.title).toBe('Keep Caption Updated')
+    expect(saved?.caption).toBe('Original caption')
+    expect(saved?.hashtags).toEqual(['keep'])
+    expect(saved?.postUrl).toBe('https://example.com/keep')
+    expect(saved?.publishedAt).toBe('2026-11-10T10:00:00.000Z')
+    expect(saved?.status).toBe('published')
+    expect(saved?.contentType).toBe('reel')
+  })
+
+  it('update strategy does not clear hashtags when the mapped cell is blank', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+
+    const existing = await repos.posts.create({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      title: 'Keep Hashtags',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'published',
+      hashtags: ['keep'],
+      assetIds: [],
+      assetLinks: [],
+      postUrl: 'https://example.com/keep-tags',
+      publishedAt: '2026-11-10T10:00:00.000Z',
+      notes: '[externalId:keep-tags]',
+    })
+
+    const csv = [
+      'title,platform,externalId,hashtags,status,contentType',
+      'Keep Hashtags,instagram,keep-tags,,,',
+    ].join('\n')
+    const workbook = parseCsvText(csv)
+    const mapping = autoMapColumns(workbook.sheets[0].headers)
+    const normalized = normalizeImportRows(workbook.sheets[0].rows, mapping)
+    const withDupes = detectDuplicates(normalized, [existing])
+
+    await commitImport({
+      repos,
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      rows: withDupes,
+      strategy: 'update',
+      confirmed: true,
+    })
+
+    const saved = await repos.posts.getById(existing.id)
+    expect(saved?.hashtags).toEqual(['keep'])
+    expect(saved?.status).toBe('published')
+    expect(saved?.contentType).toBe('reel')
+  })
+
   it('requires explicit confirmation before writing', async () => {
     const db = await resetDatabaseForTests()
     const repos = createLocalRepositories(db)

@@ -1,4 +1,5 @@
 import type { AppRepositories } from '@/application/ports'
+import { listAllPosts } from '@/application/posts/listAllPosts'
 
 /**
  * Soft-delete a creator and unassign linked posts (content stays as Unassigned).
@@ -12,13 +13,11 @@ export async function deleteCreator(
     return { unassignedPostCount: 0 }
   }
 
-  const posts = await repos.posts.list({
+  const posts = await listAllPosts(repos.posts, {
     workspaceId: creator.workspaceId,
     brandId: creator.brandId,
-    page: 1,
-    pageSize: 5000,
   })
-  const linkedIds = posts.items
+  const linkedIds = posts
     .filter((post) => post.creatorId === creatorId)
     .map((post) => post.id)
 

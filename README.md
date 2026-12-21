@@ -79,7 +79,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/`. An empty local workspace is seeded with labeled `[demo]` sample data so Overview and Analytics can be previewed immediately. Data stays in this browser profile — export JSON backups from **Settings** regularly.
+Open `http://127.0.0.1:5173/`. The first local workspace is seeded with labeled `[demo]` sample data so Overview and Analytics can be previewed immediately. Clearing that data does not recreate it on reload; use **Settings → Load demo data** to seed again. Data stays in this browser profile — export JSON backups from **Settings** regularly.
 
 ### Quality / release commands
 

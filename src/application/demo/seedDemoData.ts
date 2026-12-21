@@ -1,6 +1,7 @@
 import { addDays, formatISO, startOfDay } from 'date-fns'
 
 import type { AppRepositories } from '@/application/ports'
+import { listAllPosts } from '@/application/posts/listAllPosts'
 import type { Campaign, Creator, MetricSnapshot } from '@/domain/entities'
 import type { ContentType, MetricKey, Platform, PostStatus } from '@/domain/enums'
 import { createId, nowIso } from '@/domain/ids'
@@ -275,13 +276,12 @@ async function alreadySeeded(
   workspaceId: string,
   brandId: string,
 ): Promise<boolean> {
-  const posts = await repos.posts.list({
+  const posts = await listAllPosts(repos.posts, {
     workspaceId,
     brandId,
-    page: 1,
-    pageSize: 1000,
+    includeDeleted: true,
   })
-  return posts.items.some(
+  return posts.some(
     (post) => post.notes?.includes(DEMO_MARKER) || post.title.includes(DEMO_MARKER),
   )
 }
@@ -627,14 +627,12 @@ async function ensureCrossPlatformDemoGroup(
     campaignId?: string
   },
 ): Promise<{ posts: number; metricSnapshots: number }> {
-  const existing = await repos.posts.list({
+  const existingItems = await listAllPosts(repos.posts, {
     workspaceId: options.workspaceId,
     brandId: options.brandId,
-    page: 1,
-    pageSize: 500,
   })
   const crossTitle = `${DEMO_MARKER} Cross-Platform Launch`
-  if (existing.items.some((post) => post.title === crossTitle && !post.deletedAt)) {
+  if (existingItems.some((post) => post.title === crossTitle && !post.deletedAt)) {
     return { posts: 0, metricSnapshots: 0 }
   }
 

@@ -4,6 +4,7 @@ import type {
   ImportCommitResult,
   NormalizedImportRow,
 } from '@/application/import/types'
+import type { UpdatePostInput } from '@/application/ports'
 import type { Campaign, Creator, Post } from '@/domain/entities'
 import type { MetricKey } from '@/domain/enums'
 import { createId, nowIso } from '@/domain/ids'
@@ -214,25 +215,31 @@ export async function commitImport(options: {
           rejected.push(row)
           continue
         }
-        const next = await options.repos.posts.update(existing.id, {
+        const patch: UpdatePostInput = {
           title: row.title,
           platform: row.platform,
-          contentType: row.contentType ?? existing.contentType,
-          status: row.status ?? existing.status,
-          scheduledAt: row.scheduledAt,
-          publishedAt: row.publishedAt,
-          caption: row.caption,
-          hashtags: row.hashtags,
-          postUrl: row.postUrl,
           notes: buildNotes(row, existing.notes),
-          creatorId,
-          campaignId,
           contentGroupId:
             resolveGroupId(row, forceGroup) ?? existing.contentGroupId ?? row.contentGroupId,
-          targetMetricKey: targets.targetMetricKey,
-          targetMetricValue: targets.targetMetricValue,
-          targetMetrics: targets.targetMetrics,
-        })
+        }
+        if (row.source.contentType?.trim() && row.contentType) {
+          patch.contentType = row.contentType
+        }
+        if (row.source.status?.trim() && row.status) patch.status = row.status
+        if (row.scheduledAt !== undefined) patch.scheduledAt = row.scheduledAt
+        if (row.publishedAt !== undefined) patch.publishedAt = row.publishedAt
+        if (row.caption !== undefined) patch.caption = row.caption
+        if (row.source.hashtags?.trim()) patch.hashtags = row.hashtags
+        if (row.postUrl !== undefined) patch.postUrl = row.postUrl
+        if (row.creatorName) patch.creatorId = creatorId
+        if (row.campaignName) patch.campaignId = campaignId
+        if (targets.targetMetricKey !== undefined) patch.targetMetricKey = targets.targetMetricKey
+        if (targets.targetMetricValue !== undefined) {
+          patch.targetMetricValue = targets.targetMetricValue
+        }
+        if (targets.targetMetrics !== undefined) patch.targetMetrics = targets.targetMetrics
+
+        const next = await options.repos.posts.update(existing.id, patch)
         await writeMetrics(
           options.repos,
           options.workspaceId,

@@ -3,7 +3,10 @@ import { useEffect, useRef } from 'react'
 /** Call `onEscape` when Escape is pressed while `active`. */
 export function useEscapeKey(active: boolean, onEscape: () => void) {
   const onEscapeRef = useRef(onEscape)
-  onEscapeRef.current = onEscape
+
+  useEffect(() => {
+    onEscapeRef.current = onEscape
+  }, [onEscape])
 
   useEffect(() => {
     if (!active) return

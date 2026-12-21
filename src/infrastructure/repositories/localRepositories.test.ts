@@ -83,4 +83,33 @@ describe('local repositories and backup', () => {
     const afterRestore = await repos.posts.list({ workspaceId: workspace.id })
     expect(afterRestore.total).toBe(2)
   })
+
+  it('lists more than 200 posts when callers request a larger page or all pages', async () => {
+    const db = await resetDatabaseForTests()
+    const repos = createLocalRepositories(db)
+    const { workspace, brand } = await bootstrapLocalWorkspace(repos)
+
+    for (let index = 0; index < 210; index += 1) {
+      await repos.posts.create({
+        workspaceId: workspace.id,
+        brandId: brand.id,
+        title: `Bulk ${index}`,
+        platform: 'instagram',
+        contentType: 'reel',
+        status: 'draft',
+        hashtags: [],
+        assetIds: [],
+        assetLinks: [],
+      })
+    }
+
+    const listed = await repos.posts.list({
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      page: 1,
+      pageSize: 1000,
+    })
+    expect(listed.total).toBe(210)
+    expect(listed.items).toHaveLength(210)
+  })
 })

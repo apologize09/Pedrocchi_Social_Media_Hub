@@ -36,10 +36,6 @@ export function PlatformMultiSelectCell({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Platform[]>(() => sortPlatforms(platforms))
 
-  useEffect(() => {
-    if (!editing) setDraft(sortPlatforms(platforms))
-  }, [platforms, editing])
-
   function finish(nextDraft: Platform[] = draft) {
     const next = sortPlatforms(nextDraft)
     setEditing(false)

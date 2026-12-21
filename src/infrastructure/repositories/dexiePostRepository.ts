@@ -30,7 +30,7 @@ export function createDexiePostRepository(db: PedrocchiDatabase): PostRepository
   return {
     async list(query: PostListQuery): Promise<PaginatedResult<Post>> {
       const page = Math.max(1, query.page ?? 1)
-      const pageSize = Math.min(200, Math.max(1, query.pageSize ?? 50))
+      const pageSize = Math.min(10_000, Math.max(1, query.pageSize ?? 50))
       const collection = db.posts.where('workspaceId').equals(query.workspaceId)
 
       let items = await collection.toArray()

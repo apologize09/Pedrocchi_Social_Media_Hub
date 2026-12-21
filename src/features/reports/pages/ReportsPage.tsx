@@ -155,8 +155,8 @@ export function ReportsPage() {
       },
     })
   }, [
-    bootstrap.data?.brand.name,
-    bootstrap.data?.workspace.name,
+    bootstrap.data?.brand,
+    bootstrap.data?.workspace,
     contentTypeRows,
     data,
     filtersSummary,
