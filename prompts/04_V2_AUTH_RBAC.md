@@ -1,0 +1,1 @@
+Implement authentication, workspace membership, brands and RBAC. Server-side deny-by-default authorization; validate tenant and brand ownership for reads/writes/exports/bulk operations; secure sessions; audit membership/role/brand/sensitive actions; add cross-tenant and role-matrix tests. Do not rely on frontend-only guards.

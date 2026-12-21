@@ -1,0 +1,14 @@
+---
+description: Quality gates and testing expectations
+alwaysApply: true
+---
+
+# Testing rules
+
+- A phase is incomplete until applicable quality commands pass: `lint`, `typecheck`, `test`, `build` (and `test:e2e` for Phase 6).
+- Unit-test domain/metric pure functions, especially null vs zero, date boundaries, and platform metric separation.
+- Cover import validation, duplicate strategies, backup/restore schema validation, and soft delete/restore.
+- Do not introduce `any` without a documented reason.
+- No secrets or model API keys in client code.
+- Report exact commands and results after each phase; do not conceal or skip failures.
+- Update `docs/QA_ACCEPTANCE.md` when gates or known exceptions change.

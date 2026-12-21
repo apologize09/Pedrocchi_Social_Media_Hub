@@ -1,0 +1,1 @@
+Plan V2 backend migration without rewriting feature pages. Propose modular monolith, PostgreSQL schema/migrations, OpenAPI, repository adapter strategy, local JSON migration wizard, tenant authorization, object storage/jobs, deployment/backup/observability. Do not code until plan reviewed. Preserve V1.5 local mode until migration is verified.

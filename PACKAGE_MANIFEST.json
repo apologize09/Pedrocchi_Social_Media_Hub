@@ -1,0 +1,12 @@
+{
+  "package": "Pedrocchi Social Media Hub Development Docs",
+  "version": "1.5",
+  "generated_at": "2026-11-12",
+  "document_count": 22,
+  "roadmap": [
+    "V1.0 local-first",
+    "V1.5 Excel/CSV import-export, backup, PDF",
+    "V2.0 database, login, multi-brand, RBAC",
+    "V3.0 official APIs, sync, publishing status, AI analysis"
+  ]
+}

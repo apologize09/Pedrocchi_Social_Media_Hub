@@ -1,0 +1,14 @@
+---
+description: Architecture and data rules
+alwaysApply: true
+---
+- V1.0/V1.5 are local-first and login-free.
+- Use Dexie behind repository adapters.
+- V2 tenant records require workspace scope; brand resources require brand scope.
+- Keep scheduledAt and publishedAt separate.
+- Store metric history as MetricSnapshot.
+- Keep platform metric definitions explicit.
+- Backend stores UTC; UI displays workspace timezone.
+- Import requires validation, preview, duplicate detection and confirmation.
+- Restore requires pre-restore backup and integrity verification.
+- V3 uses official APIs only; verify capabilities per account.

@@ -1,0 +1,13 @@
+---
+description: Pedrocchi Social Media Hub project-wide rules
+alwaysApply: true
+---
+- Read README.md, PLANNING.md and relevant docs before feature work.
+- Use TypeScript strict mode and Zod for external/user data.
+- Separate UI, application, domain and infrastructure.
+- UI must not access IndexedDB directly.
+- Use Repository interfaces and application services.
+- Never expose API keys or OAuth tokens in browser code.
+- Do not invent metrics or claim unsupported integrations.
+- Null metric values are not zero; Views, Reach and Impressions are distinct.
+- Run lint, typecheck, tests and build after each phase.

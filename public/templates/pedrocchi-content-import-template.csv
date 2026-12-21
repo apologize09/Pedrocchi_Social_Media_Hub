@@ -1,0 +1,4 @@
+title,contentGroupId,platforms,contentType,status,scheduledAt,publishedAt,caption,hashtags,postUrl,notes,creatorName,campaignName,externalId,importKey,targetMetricKey,targetMetricValue,targetMetrics,views,reach,impressions,likes,comments,shares,engagements
+示例：单平台 Reel,,instagram,reel,planned,2026-11-20T10:00:00.000Z,,单平台示例文案,"pedrocchi,demo",,可删除此示例行,,,,,sample-single-1,views,5000,views:5000,,,,,,,
+示例：多平台内容组,,"instagram,tiktok",short_video,draft,2026-11-22T12:00:00.000Z,,多平台会自动拆成同组帖子,"crossplatform,demo",,platforms 用逗号分隔；导入后生成 contentGroupId,,,,,sample-multi-1,,,views:8000;reach:3000,,,,,,,
+示例：已发布带指标,,youtube,long_video,published,,2026-11-01T09:00:00.000Z,已发布示例,"youtube,demo",https://www.youtube.com/watch?v=example,,,,,,sample-published-1,views,10000,views:10000,12500,,,320,18,,410
