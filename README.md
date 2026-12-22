@@ -92,6 +92,9 @@ npm run test:e2e          # Playwright Chromium desktop (builds + preview)
 npm run test:e2e:tablet   # Playwright tablet viewport
 ```
 
+E2E covers boot/navigation, post persistence, import confirm, filtered CSV export, delete/undo, overview KPI totals, report PDF print, and JSON backup restore.
+
+
 First-time Playwright browsers:
 
 ```bash
