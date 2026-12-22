@@ -218,6 +218,8 @@ export const messages = {
         titlePlaceholder: '请输入内容标题',
         platforms: '发布平台（可多选）',
         platformTargets: '各平台目标与完成数',
+        platformFields: '各平台发布信息',
+        platformFieldsHint: '状态、计划时间、发布时间和帖子链接按平台分别保存。',
         platformSingle: '发布平台',
         contentType: '内容类型',
         status: '状态',
@@ -771,6 +773,9 @@ export const messages = {
         titlePlaceholder: 'Enter a content title',
         platforms: 'Platforms (multi-select)',
         platformTargets: 'Per-platform targets & actuals',
+        platformFields: 'Per-platform publishing',
+        platformFieldsHint:
+          'Status, schedule, published time, and post URL are saved separately for each platform.',
         platformSingle: 'Platform',
         contentType: 'Content type',
         status: 'Status',

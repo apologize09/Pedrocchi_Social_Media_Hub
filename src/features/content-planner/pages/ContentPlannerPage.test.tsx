@@ -113,6 +113,88 @@ describe('Content Planner interactions', () => {
     expect(within(listRow!).getByText('无目标')).toBeInTheDocument()
   })
 
+  it('keeps per-platform status and URL when saving content details', async () => {
+    const user = userEvent.setup()
+    const repos = getLocalRepositories()
+    const boot = await bootstrapLocalWorkspace(repos)
+    const contentGroupId = 'group-cross-save'
+    await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      contentGroupId,
+      title: '分平台保存',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'published',
+      publishedAt: '2026-12-20T06:00:00.000Z',
+      postUrl: 'https://example.com/ig-original',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+    await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      contentGroupId,
+      title: '分平台保存',
+      platform: 'youtube',
+      contentType: 'reel',
+      status: 'planned',
+      scheduledAt: '2026-12-22T06:00:00.000Z',
+      postUrl: 'https://example.com/yt-original',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/content-planner']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(await screen.findByText('分平台保存')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '详情' }))
+    expect(await screen.findByRole('dialog', { name: '内容详情' })).toBeInTheDocument()
+    expect(screen.getByText('各平台发布信息')).toBeInTheDocument()
+
+    const instagramUrl = screen.getByRole('textbox', { name: 'Instagram 帖子链接' })
+    const youtubeUrl = screen.getByRole('textbox', { name: 'YouTube 帖子链接' })
+    expect(instagramUrl).toHaveValue('https://example.com/ig-original')
+    expect(youtubeUrl).toHaveValue('https://example.com/yt-original')
+    expect(screen.getByRole('combobox', { name: 'Instagram 状态' })).toHaveValue('published')
+    expect(screen.getByRole('combobox', { name: 'YouTube 状态' })).toHaveValue('planned')
+
+    await user.clear(instagramUrl)
+    await user.type(instagramUrl, 'https://example.com/ig-updated')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Instagram 状态' }), 'scheduled')
+    await user.click(screen.getByRole('button', { name: '保存详情' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: '内容详情' })).not.toBeInTheDocument()
+    })
+
+    const after = await repos.posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      pageSize: 50,
+    })
+    const instagram = after.items.find(
+      (item) => item.title === '分平台保存' && item.platform === 'instagram',
+    )
+    const youtube = after.items.find(
+      (item) => item.title === '分平台保存' && item.platform === 'youtube',
+    )
+    expect(instagram?.postUrl).toBe('https://example.com/ig-updated')
+    expect(instagram?.status).toBe('scheduled')
+    expect(instagram?.publishedAt).toBe('2026-12-20T06:00:00.000Z')
+    expect(youtube?.postUrl).toBe('https://example.com/yt-original')
+    expect(youtube?.status).toBe('planned')
+    expect(youtube?.scheduledAt).toBe('2026-12-22T06:00:00.000Z')
+  })
+
   it('shows all same-platform target metrics with localized labels in the list', async () => {
     const repos = getLocalRepositories()
     const boot = await bootstrapLocalWorkspace(repos)

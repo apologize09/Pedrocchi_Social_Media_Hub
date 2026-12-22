@@ -29,6 +29,13 @@ import { cn } from '@/lib/utils'
 
 export type { PlatformTargetDraft }
 
+export type PlatformPublishDraft = {
+  status: PostStatus
+  scheduledAt?: string
+  publishedAt?: string
+  postUrl: string
+}
+
 export type PostFormDraft = {
   title: string
   platforms: Platform[]
@@ -44,6 +51,8 @@ export type PostFormDraft = {
   campaignId?: string
   /** Targets keyed by selected platform (create and edit). */
   targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>>
+  /** Status, dates, and URL keyed by platform when editing a content group. */
+  fieldsByPlatform: Partial<Record<Platform, PlatformPublishDraft>>
 }
 
 export type CreatePostPayload = {
@@ -69,16 +78,13 @@ export type SaveContentGroupPayload = {
   title: string
   platforms: Platform[]
   contentType: ContentType
-  status: PostStatus
-  scheduledAt?: string
-  publishedAt?: string
   caption?: string
   hashtags: string[]
-  postUrl?: string
   notes?: string
   creatorId?: string
   campaignId?: string
   targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>>
+  fieldsByPlatform: Partial<Record<Platform, PlatformPublishDraft>>
 }
 
 interface PostDetailDrawerProps {
@@ -95,6 +101,17 @@ interface PostDetailDrawerProps {
   onClose: () => void
   onCreate: (payload: CreatePostPayload) => Promise<void>
   onSave: (payload: SaveContentGroupPayload) => Promise<void>
+}
+
+function publishFieldsFromPost(
+  post: Pick<Post, 'status' | 'scheduledAt' | 'publishedAt' | 'postUrl'>,
+): PlatformPublishDraft {
+  return {
+    status: post.status,
+    scheduledAt: post.scheduledAt,
+    publishedAt: post.publishedAt,
+    postUrl: post.postUrl ?? '',
+  }
 }
 
 function targetsFromPost(
@@ -127,11 +144,13 @@ function draftFromPost(
   const siblings = groupPosts.length > 0 ? groupPosts : [post]
   const platforms = siblings.map((item) => item.platform)
   const targetsByPlatform: Partial<Record<Platform, PlatformTargetDraft[]>> = {}
+  const fieldsByPlatform: Partial<Record<Platform, PlatformPublishDraft>> = {}
   for (const item of siblings) {
     targetsByPlatform[item.platform] = targetsFromPost(
       item,
       snapshotsByPost.get(item.id) ?? [],
     )
+    fieldsByPlatform[item.platform] = publishFieldsFromPost(item)
   }
   return {
     title: post.title,
@@ -147,6 +166,7 @@ function draftFromPost(
     creatorId: post.creatorId,
     campaignId: post.campaignId,
     targetsByPlatform,
+    fieldsByPlatform,
   }
 }
 
@@ -163,6 +183,7 @@ function emptyDraft(): PostFormDraft {
     targetsByPlatform: {
       instagram: [],
     },
+    fieldsByPlatform: {},
   }
 }
 
@@ -245,14 +266,52 @@ function PostDetailDrawerForm({
         ? prev.platforms.filter((item) => item !== platform)
         : [...prev.platforms, platform]
       const targetsByPlatform = { ...prev.targetsByPlatform }
+      const fieldsByPlatform = { ...prev.fieldsByPlatform }
       if (!exists && !targetsByPlatform[platform]) {
         targetsByPlatform[platform] = []
       }
+      if (!exists && !fieldsByPlatform[platform]) {
+        const source =
+          (post && fieldsByPlatform[post.platform]) ||
+          Object.values(fieldsByPlatform)[0] ||
+          publishFieldsFromPost({
+            status: prev.status,
+            scheduledAt: prev.scheduledAt,
+            publishedAt: prev.publishedAt,
+            postUrl: prev.postUrl,
+          })
+        fieldsByPlatform[platform] = {
+          status: source.status,
+          scheduledAt: source.scheduledAt,
+          publishedAt: source.publishedAt,
+          postUrl: '',
+        }
+      }
       if (exists) {
         delete targetsByPlatform[platform]
+        delete fieldsByPlatform[platform]
       }
-      return { ...prev, platforms, targetsByPlatform }
+      return { ...prev, platforms, targetsByPlatform, fieldsByPlatform }
     })
+  }
+
+  function updatePlatformFields(
+    platform: Platform,
+    patch: Partial<PlatformPublishDraft>,
+  ) {
+    setDraft((prev) => ({
+      ...prev,
+      fieldsByPlatform: {
+        ...prev.fieldsByPlatform,
+        [platform]: {
+          status: prev.fieldsByPlatform[platform]?.status ?? prev.status,
+          scheduledAt: prev.fieldsByPlatform[platform]?.scheduledAt ?? prev.scheduledAt,
+          publishedAt: prev.fieldsByPlatform[platform]?.publishedAt ?? prev.publishedAt,
+          postUrl: prev.fieldsByPlatform[platform]?.postUrl ?? prev.postUrl,
+          ...patch,
+        },
+      },
+    }))
   }
 
   function toggleMetric(platform: Platform, metricKey: MetricKey) {
@@ -334,22 +393,29 @@ function PostDetailDrawerForm({
         })
       } else if (post) {
         const siblings = groupPosts.length > 0 ? groupPosts : [post]
+        const fieldsByPlatform: Partial<Record<Platform, PlatformPublishDraft>> = {}
+        for (const platform of draft.platforms) {
+          const fields = draft.fieldsByPlatform[platform]
+          fieldsByPlatform[platform] = {
+            status: fields?.status ?? draft.status,
+            scheduledAt: fields?.scheduledAt ?? draft.scheduledAt,
+            publishedAt: fields?.publishedAt ?? draft.publishedAt,
+            postUrl: (fields?.postUrl ?? draft.postUrl).trim(),
+          }
+        }
         await onSave({
           contentGroupId: post.contentGroupId ?? createId(),
           existing: siblings.map((item) => ({ id: item.id, platform: item.platform })),
           title: draft.title.trim(),
           platforms: draft.platforms,
           contentType: draft.contentType,
-          status: draft.status,
-          scheduledAt: draft.scheduledAt,
-          publishedAt: draft.publishedAt,
           caption: draft.caption.trim() || undefined,
           hashtags: draft.hashtags,
-          postUrl: draft.postUrl.trim() || undefined,
           notes: draft.notes.trim() || undefined,
           creatorId: draft.creatorId,
           campaignId: draft.campaignId,
           targetsByPlatform: draft.targetsByPlatform,
+          fieldsByPlatform,
         })
       }
     } catch (err) {
@@ -411,77 +477,194 @@ function PostDetailDrawerForm({
             </div>
           </fieldset>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-muted-foreground">{t.planner.drawer.contentType}</span>
-              <select
-                className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={draft.contentType}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    contentType: event.target.value as ContentType,
-                  }))
-                }
-              >
-                {CONTENT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {labelContentType(t, type)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-muted-foreground">{t.planner.drawer.status}</span>
-              <select
-                className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={draft.status}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    status: event.target.value as PostStatus,
-                  }))
-                }
-              >
-                {POST_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {labelStatus(t, status)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {mode === 'create' ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-muted-foreground">{t.planner.drawer.contentType}</span>
+                  <select
+                    className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
+                    value={draft.contentType}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        contentType: event.target.value as ContentType,
+                      }))
+                    }
+                  >
+                    {CONTENT_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {labelContentType(t, type)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-muted-foreground">{t.planner.drawer.status}</span>
+                  <select
+                    className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
+                    value={draft.status}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        status: event.target.value as PostStatus,
+                      }))
+                    }
+                  >
+                    {POST_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {labelStatus(t, status)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-muted-foreground">{t.planner.drawer.scheduledAt}</span>
-              <input
-                type="datetime-local"
-                className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={isoToDatetimeLocal(draft.scheduledAt, timezone)}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    scheduledAt: datetimeLocalToIso(event.target.value, timezone),
-                  }))
-                }
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-muted-foreground">{t.planner.drawer.publishedAt}</span>
-              <input
-                type="datetime-local"
-                className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-                value={isoToDatetimeLocal(draft.publishedAt, timezone)}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    publishedAt: datetimeLocalToIso(event.target.value, timezone),
-                  }))
-                }
-              />
-            </label>
-          </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-muted-foreground">{t.planner.drawer.scheduledAt}</span>
+                  <input
+                    type="datetime-local"
+                    className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
+                    value={isoToDatetimeLocal(draft.scheduledAt, timezone)}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        scheduledAt: datetimeLocalToIso(event.target.value, timezone),
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-muted-foreground">{t.planner.drawer.publishedAt}</span>
+                  <input
+                    type="datetime-local"
+                    className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
+                    value={isoToDatetimeLocal(draft.publishedAt, timezone)}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        publishedAt: datetimeLocalToIso(event.target.value, timezone),
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+            </>
+          ) : (
+            <>
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">{t.planner.drawer.contentType}</span>
+                <select
+                  className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
+                  value={draft.contentType}
+                  onChange={(event) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      contentType: event.target.value as ContentType,
+                    }))
+                  }
+                >
+                  {CONTENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {labelContentType(t, type)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <section className="space-y-3 rounded-[var(--radius)] border border-border p-3">
+                <h4 className="text-sm font-medium text-foreground">
+                  {t.planner.drawer.platformFields}
+                </h4>
+                <p className="text-[11px] text-muted-foreground">
+                  {t.planner.drawer.platformFieldsHint}
+                </p>
+                <div className="space-y-3">
+                  {activePlatforms.map((platform) => {
+                    const fields = draft.fieldsByPlatform[platform]
+                    const platformLabel = labelPlatform(t, platform)
+                    return (
+                      <div
+                        key={platform}
+                        className="space-y-2 rounded border border-border/70 bg-background p-2.5"
+                      >
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {platformLabel}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block space-y-1">
+                            <span className="text-muted-foreground">{t.planner.drawer.status}</span>
+                            <select
+                              aria-label={`${platformLabel} ${t.planner.drawer.status}`}
+                              className="w-full rounded-[var(--radius)] border border-border bg-surface px-3 py-2"
+                              value={fields?.status ?? draft.status}
+                              onChange={(event) =>
+                                updatePlatformFields(platform, {
+                                  status: event.target.value as PostStatus,
+                                })
+                              }
+                            >
+                              {POST_STATUSES.map((status) => (
+                                <option key={status} value={status}>
+                                  {labelStatus(t, status)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="block space-y-1">
+                            <span className="text-muted-foreground">{t.planner.drawer.postUrl}</span>
+                            <input
+                              aria-label={`${platformLabel} ${t.planner.drawer.postUrl}`}
+                              className="w-full rounded-[var(--radius)] border border-border bg-surface px-3 py-2"
+                              value={fields?.postUrl ?? ''}
+                              onChange={(event) =>
+                                updatePlatformFields(platform, { postUrl: event.target.value })
+                              }
+                            />
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block space-y-1">
+                            <span className="text-muted-foreground">
+                              {t.planner.drawer.scheduledAt}
+                            </span>
+                            <input
+                              type="datetime-local"
+                              aria-label={`${platformLabel} ${t.planner.drawer.scheduledAt}`}
+                              className="w-full rounded-[var(--radius)] border border-border bg-surface px-3 py-2"
+                              value={isoToDatetimeLocal(fields?.scheduledAt, timezone)}
+                              onChange={(event) =>
+                                updatePlatformFields(platform, {
+                                  scheduledAt: datetimeLocalToIso(event.target.value, timezone),
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="block space-y-1">
+                            <span className="text-muted-foreground">
+                              {t.planner.drawer.publishedAt}
+                            </span>
+                            <input
+                              type="datetime-local"
+                              aria-label={`${platformLabel} ${t.planner.drawer.publishedAt}`}
+                              className="w-full rounded-[var(--radius)] border border-border bg-surface px-3 py-2"
+                              value={isoToDatetimeLocal(fields?.publishedAt, timezone)}
+                              onChange={(event) =>
+                                updatePlatformFields(platform, {
+                                  publishedAt: datetimeLocalToIso(event.target.value, timezone),
+                                })
+                              }
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            </>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block space-y-1">
@@ -552,14 +735,18 @@ function PostDetailDrawerForm({
             />
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">{t.planner.drawer.postUrl}</span>
-            <input
-              className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
-              value={draft.postUrl}
-              onChange={(event) => setDraft((prev) => ({ ...prev, postUrl: event.target.value }))}
-            />
-          </label>
+          {mode === 'create' ? (
+            <label className="block space-y-1">
+              <span className="text-muted-foreground">{t.planner.drawer.postUrl}</span>
+              <input
+                className="w-full rounded-[var(--radius)] border border-border bg-background px-3 py-2"
+                value={draft.postUrl}
+                onChange={(event) =>
+                  setDraft((prev) => ({ ...prev, postUrl: event.target.value }))
+                }
+              />
+            </label>
+          ) : null}
 
           <section className="space-y-3 rounded-[var(--radius)] border border-border p-3">
             <h4 className="text-sm font-medium text-foreground">

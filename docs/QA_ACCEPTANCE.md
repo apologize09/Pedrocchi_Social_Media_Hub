@@ -2,7 +2,7 @@
 
 This file is the current acceptance record for the stacked V1.0 / V1.5 branch tip. Checkbox state follows source code and executed tests, not earlier phase notes. `RELEASE_AUDIT_REPORT.md` remains a dated snapshot from 2026-12-21 and is not rewritten here.
 
-Last reconciled: 2026-12-22 (Asia/Shanghai), against `cursor/critical-e2e-paths-0bea` @ `3e6d068`.
+Last reconciled: 2026-12-22 (Asia/Shanghai). Detail-drawer per-platform save is included on this stacked branch.
 
 ## 1. Quality gates
 
@@ -15,7 +15,7 @@ Required commands (adapt only if repository scripts differ):
 
 No critical failure may be waived silently. Record any approved exception.
 
-This reconciliation reran lint, typecheck, unit tests, and the production build on 2026-12-22: lint 0 errors / 3 existing warnings; typecheck pass; 85 unit tests passed; production build pass. Desktop and tablet E2E last passed 10/10 on parent commit `3e6d068`. This docs-only change did not rerun Playwright.
+Latest local run on this stack, 2026-12-22: lint 0 errors / 3 existing warnings; typecheck pass; 86 unit tests passed; production build pass; desktop and tablet E2E 10/10.
 
 ## 2. Unit tests
 
@@ -118,7 +118,7 @@ Documented, not yet automated:
 - [x] Lint passes.
 - [x] Typecheck passes.
 - [x] Unit/component tests pass.
-- [x] Current E2E suite last passed on parent commit `3e6d068` (`npm run test:e2e` and tablet, 10/10).
+- [x] Current E2E suite passes (`npm run test:e2e` and tablet, 10/10).
 - [x] Production build passes.
 - [x] No API secrets in frontend bundle.
 - [ ] `main` contains the application. Origin and GitHub `main` are still the empty initial commit.
@@ -156,7 +156,8 @@ Documented, not yet automated:
 - [x] TanStack Table planner with inline title/caption edit, filters, sorting, saved views.
 - [x] Column visibility/resize, row selection, bulk status/delete.
 - [x] Soft delete with undo, duplication, weekly summary, target progress, detail drawer.
-- [ ] Detail drawer still applies one status, schedule, published time, and URL to every platform sibling in a content group.
+- [x] Detail drawer saves status, schedule, published time, and URL separately for each platform sibling.
+- [ ] Planner list-row inline edits still apply one status or date patch to every sibling in a grouped row.
 
 ### Phase 3 — CSV/XLSX import-export
 - [x] CSV/XLSX parse with size/row limits, sheet selection, and column auto-mapping.
@@ -208,7 +209,7 @@ These items are implemented incompletely or only as known limitations. They are 
 1. Overview / Analytics KPI cards, and the report KPI and platform tables, omit Impressions totals.
 2. PDF is browser print. Missing repeating headers/footers, page numbers, demo watermark, and data-updated time.
 3. Settings can edit timezone and week start, and can reload demo data. There is no one-click clear-demo or reset-workspace action.
-4. Multi-platform detail save still writes one status, schedule, published time, and URL to every sibling.
+4. Planner list-row inline edits still apply one status or date patch to every sibling in a grouped row. Detail-drawer save now keeps those fields per platform.
 5. Import commit is not wrapped in one transaction.
 6. Trend chart uses a shared Y axis for views, reach, and engagements.
 7. Single-page `posts.list` still caps at 10,000 rows; full-load paths paginate.
