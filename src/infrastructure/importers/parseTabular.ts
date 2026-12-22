@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
 
+import { unsanitizeSpreadsheetCell } from '@/domain/export/spreadsheetSafety'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from '@/domain/import/fields'
 
 export interface ParsedSheet {
@@ -28,7 +29,7 @@ function sheetFromMatrix(name: string, matrix: string[][]): ParsedSheet {
   const rows = matrix.slice(1).map((line) => {
     const record: Record<string, string> = {}
     headers.forEach((header, index) => {
-      record[header] = line[index] ?? ''
+      record[header] = unsanitizeSpreadsheetCell(line[index] ?? '')
     })
     return record
   })
