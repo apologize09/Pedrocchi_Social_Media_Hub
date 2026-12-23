@@ -1,0 +1,46 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+function loadDotEnv() {
+  const envPath = path.join(rootDir, '.env')
+  if (!existsSync(envPath)) return
+  for (const rawLine of readFileSync(envPath, 'utf8').split('\n')) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#')) continue
+    const separator = line.indexOf('=')
+    if (separator <= 0) continue
+    const key = line.slice(0, separator).trim()
+    const value = line.slice(separator + 1).trim().replace(/^['"]|['"]$/g, '')
+    if (process.env[key] === undefined) process.env[key] = value
+  }
+}
+
+loadDotEnv()
+
+export const serverEnv = {
+  rootDir,
+  get host() {
+    return process.env.API_HOST ?? '127.0.0.1'
+  },
+  get port() {
+    return Number(process.env.API_PORT ?? 8787)
+  },
+  get databaseUrl() {
+    return process.env.DATABASE_URL ?? 'file:../data/pedrocchi.db'
+  },
+  dataDir: path.join(rootDir, 'data'),
+  backupDir: path.join(rootDir, 'backups'),
+}
+
+export function sqliteFilePath(databaseUrl = serverEnv.databaseUrl): string {
+  const raw = databaseUrl.replace(/^file:/, '')
+  if (path.isAbsolute(raw)) return raw
+  return path.resolve(rootDir, 'prisma', raw)
+}
+
+export function sqliteSidecarPaths(dbPath = sqliteFilePath()): string[] {
+  return [`${dbPath}-wal`, `${dbPath}-shm`, `${dbPath}-journal`]
+}

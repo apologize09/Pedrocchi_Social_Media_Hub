@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 
-import { getLocalRepositories } from '@/app/services'
+import {
+  getDataBackend,
+  getLocalRepositories,
+  initRepositories,
+  activateDexieRepositories,
+} from '@/app/services'
 import {
   seedDemoIfWorkspaceEmpty,
   workspaceHasDemoData,
 } from '@/application/demo/seedDemoData'
+import { migrateDexieToSqliteIfNeeded } from '@/application/migration/migrateDexieToSqlite'
 import {
   bootstrapLocalWorkspace,
   type BootstrappedWorkspace,
@@ -23,6 +29,14 @@ interface BootstrapState {
 let workspaceReadyPromise: Promise<BootstrappedPreviewWorkspace> | null = null
 
 async function prepareWorkspace(): Promise<BootstrappedPreviewWorkspace> {
+  await initRepositories()
+  if (getDataBackend() === 'api' && import.meta.env.MODE !== 'test') {
+    try {
+      await migrateDexieToSqliteIfNeeded()
+    } catch {
+      activateDexieRepositories()
+    }
+  }
   const repos = getLocalRepositories()
   const boot = await bootstrapLocalWorkspace(repos)
 

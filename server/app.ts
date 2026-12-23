@@ -1,0 +1,335 @@
+import cors from '@fastify/cors'
+import Fastify from 'fastify'
+import { z } from 'zod'
+
+import { bootstrapLocalWorkspace } from '../src/application/workspace/bootstrapLocalWorkspace.ts'
+import { PLATFORMS } from '../src/domain/enums/index.ts'
+import {
+  computeMetricTotals,
+  indexSnapshotsByPost,
+} from '../src/domain/metrics/aggregate.ts'
+import {
+  assetSchema,
+  brandSchema,
+  campaignSchema,
+  creatorSchema,
+  metricSnapshotSchema,
+  tagSchema,
+  workspaceSchema,
+} from '../src/domain/schemas/entities.ts'
+import { ApiError, ok, sendError } from './http.ts'
+import { getMigrationStatus, migrateBackupToSqlite, migrationLogLine } from './migration.ts'
+import { enableSqliteForeignKeys, getPrisma } from './prisma.ts'
+import { createPrismaRepositories } from './repositories.ts'
+
+const postListQuerySchema = z.object({
+  workspaceId: z.string().min(1),
+  brandId: z.string().min(1).optional(),
+  includeDeleted: z
+    .union([z.literal('true'), z.literal('false'), z.boolean()])
+    .optional()
+    .transform((value) => value === true || value === 'true'),
+  page: z.coerce.number().int().positive().optional(),
+  pageSize: z.coerce.number().int().positive().optional(),
+  status: z.string().optional(),
+  platform: z.string().optional(),
+  search: z.string().optional(),
+})
+
+export async function buildServer() {
+  const app = Fastify({ logger: process.env.VITEST ? false : true })
+  await app.register(cors, { origin: true })
+
+  const prisma = getPrisma()
+  await enableSqliteForeignKeys(prisma)
+  const repos = createPrismaRepositories(prisma)
+
+  app.setErrorHandler((error, _request, reply) => sendError(reply, error))
+
+  app.get('/api/health', async () =>
+    ok({
+      status: 'ok',
+      storage: 'sqlite',
+    }),
+  )
+
+  app.get('/api/platforms', async () => ok(PLATFORMS))
+
+  app.get('/api/workspaces', async () => {
+    const workspace = await repos.workspaces.getPrimary()
+    return ok(workspace ? [workspace] : [])
+  })
+
+  app.get('/api/workspaces/primary', async () => ok(await repos.workspaces.getPrimary()))
+
+  app.get('/api/workspaces/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const workspace = await repos.workspaces.getById(id)
+    if (!workspace) throw new ApiError(404, 'NOT_FOUND', 'Workspace not found')
+    return ok(workspace)
+  })
+
+  app.put('/api/workspaces/:id', async (request) => {
+    const body = workspaceSchema.parse(request.body)
+    const { id } = request.params as { id: string }
+    if (body.id !== id) throw new ApiError(400, 'ID_MISMATCH', 'Workspace id mismatch')
+    return ok(await repos.workspaces.upsert(body))
+  })
+
+  app.post('/api/bootstrap', async () => ok(await bootstrapLocalWorkspace(repos)))
+
+  app.get('/api/brands', async (request) => {
+    const query = z.object({ workspaceId: z.string().min(1) }).parse(request.query)
+    return ok(await repos.brands.listByWorkspace(query.workspaceId))
+  })
+
+  app.get('/api/brands/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const brand = await repos.brands.getById(id)
+    if (!brand) throw new ApiError(404, 'NOT_FOUND', 'Brand not found')
+    return ok(brand)
+  })
+
+  app.put('/api/brands/:id', async (request) => {
+    const body = brandSchema.parse(request.body)
+    const { id } = request.params as { id: string }
+    if (body.id !== id) throw new ApiError(400, 'ID_MISMATCH', 'Brand id mismatch')
+    return ok(await repos.brands.upsert(body))
+  })
+
+  app.get('/api/posts', async (request) => {
+    const query = postListQuerySchema.parse(request.query)
+    return ok(
+      await repos.posts.list({
+        ...query,
+        status: query.status as never,
+        platform: query.platform as never,
+      }),
+    )
+  })
+
+  app.get('/api/posts/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const post = await repos.posts.getById(id)
+    if (!post) throw new ApiError(404, 'NOT_FOUND', 'Post not found')
+    return ok(post)
+  })
+
+  app.post('/api/posts', async (request) => {
+    const body = z
+      .object({
+        id: z.string().min(1).optional(),
+        workspaceId: z.string().min(1),
+        brandId: z.string().min(1),
+        title: z.string().min(1),
+        platform: z.string().min(1),
+        contentType: z.string().min(1),
+        status: z.string().min(1),
+      })
+      .passthrough()
+      .parse(request.body)
+    return ok(await repos.posts.create(body as never))
+  })
+
+  app.patch('/api/posts/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.record(z.string(), z.unknown()).parse(request.body ?? {})
+    return ok(await repos.posts.update(id, body))
+  })
+
+  app.post('/api/posts/soft-delete', async (request) => {
+    const body = z.object({ ids: z.array(z.string().min(1)).min(1) }).parse(request.body)
+    await repos.posts.softDelete(body.ids)
+    return ok({ ids: body.ids })
+  })
+
+  app.post('/api/posts/restore', async (request) => {
+    const body = z.object({ ids: z.array(z.string().min(1)).min(1) }).parse(request.body)
+    await repos.posts.restore(body.ids)
+    return ok({ ids: body.ids })
+  })
+
+  app.post('/api/posts/:id/duplicate', async (request) => {
+    const { id } = request.params as { id: string }
+    return ok(await repos.posts.duplicate(id))
+  })
+
+  app.post('/api/posts/bulk-update', async (request) => {
+    const body = z
+      .object({
+        ids: z.array(z.string().min(1)).min(1),
+        patch: z.record(z.string(), z.unknown()),
+      })
+      .parse(request.body)
+    await repos.posts.bulkUpdate(body.ids, body.patch)
+    return ok({ ids: body.ids })
+  })
+
+  app.get('/api/metrics', async (request) => {
+    const query = z
+      .object({
+        postId: z.string().min(1).optional(),
+        brandId: z.string().min(1).optional(),
+      })
+      .parse(request.query)
+    if (query.postId) return ok(await repos.metricSnapshots.listByPost(query.postId))
+    if (query.brandId) return ok(await repos.metricSnapshots.listByBrand(query.brandId))
+    throw new ApiError(400, 'VALIDATION_ERROR', 'postId or brandId is required')
+  })
+
+  app.post('/api/metrics', async (request) => {
+    const body = metricSnapshotSchema.parse(request.body)
+    return ok(await repos.metricSnapshots.create(body))
+  })
+
+  app.get('/api/creators', async (request) => {
+    const query = z
+      .object({
+        brandId: z.string().min(1),
+        includeDeleted: z
+          .union([z.literal('true'), z.literal('false')])
+          .optional()
+          .transform((value) => value === 'true'),
+      })
+      .parse(request.query)
+    return ok(await repos.creators.listByBrand(query.brandId, { includeDeleted: query.includeDeleted }))
+  })
+
+  app.get('/api/creators/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const creator = await repos.creators.getById(id)
+    if (!creator) throw new ApiError(404, 'NOT_FOUND', 'Creator not found')
+    return ok(creator)
+  })
+
+  app.put('/api/creators/:id', async (request) => {
+    const body = creatorSchema.parse(request.body)
+    return ok(await repos.creators.upsert(body))
+  })
+
+  app.post('/api/creators/:id/soft-delete', async (request) => {
+    const { id } = request.params as { id: string }
+    await repos.creators.softDelete(id)
+    return ok({ id })
+  })
+
+  app.get('/api/campaigns', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await repos.campaigns.listByBrand(query.brandId))
+  })
+
+  app.get('/api/campaigns/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const campaign = await repos.campaigns.getById(id)
+    if (!campaign) throw new ApiError(404, 'NOT_FOUND', 'Campaign not found')
+    return ok(campaign)
+  })
+
+  app.put('/api/campaigns/:id', async (request) => {
+    const body = campaignSchema.parse(request.body)
+    const { id } = request.params as { id: string }
+    if (body.id !== id) throw new ApiError(400, 'ID_MISMATCH', 'Campaign id mismatch')
+    return ok(await repos.campaigns.upsert(body))
+  })
+
+  app.get('/api/assets', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await repos.assets.listByBrand(query.brandId))
+  })
+
+  app.get('/api/assets/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const asset = await repos.assets.getById(id)
+    if (!asset) throw new ApiError(404, 'NOT_FOUND', 'Asset not found')
+    return ok(asset)
+  })
+
+  app.put('/api/assets/:id', async (request) => {
+    const body = assetSchema.parse(request.body)
+    const { id } = request.params as { id: string }
+    if (body.id !== id) throw new ApiError(400, 'ID_MISMATCH', 'Asset id mismatch')
+    return ok(await repos.assets.upsert(body))
+  })
+
+  app.get('/api/tags', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await repos.tags.listByBrand(query.brandId))
+  })
+
+  app.get('/api/tags/:id', async (request) => {
+    const { id } = request.params as { id: string }
+    const tag = await repos.tags.getById(id)
+    if (!tag) throw new ApiError(404, 'NOT_FOUND', 'Tag not found')
+    return ok(tag)
+  })
+
+  app.put('/api/tags/:id', async (request) => {
+    const body = tagSchema.parse(request.body)
+    const { id } = request.params as { id: string }
+    if (body.id !== id) throw new ApiError(400, 'ID_MISMATCH', 'Tag id mismatch')
+    return ok(await repos.tags.upsert(body))
+  })
+
+  app.get('/api/analytics', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    const posts = await repos.posts.list({
+      workspaceId: (await repos.workspaces.getPrimary())?.id ?? '',
+      brandId: query.brandId,
+      pageSize: 10_000,
+      includeDeleted: false,
+    })
+    const snapshots = await repos.metricSnapshots.listByBrand(query.brandId)
+    const published = posts.items.filter((post) => post.status === 'published')
+    const planned = posts.items.filter((post) => post.status !== 'published')
+    return ok(
+      computeMetricTotals(published, planned, indexSnapshotsByPost(snapshots)),
+    )
+  })
+
+  app.get('/api/reports', async () =>
+    ok({
+      persisted: false,
+      message: 'Reports are composed on the client from current filters.',
+    }),
+  )
+
+  app.get('/api/backup', async () => ok(await repos.backup.exportBackup()))
+
+  app.post('/api/backup/restore', async (request) => {
+    const body = request.body as {
+      confirmed?: boolean
+      backup?: unknown
+      workspace?: unknown
+    }
+    const payload = body.backup ?? body
+    if (payload && typeof payload === 'object' && 'schemaVersion' in payload) {
+      const parsed = (await import('../src/domain/schemas/entities.ts')).parseWorkspaceBackup(payload)
+      if (!parsed.success) {
+        throw new ApiError(400, 'INVALID_BACKUP', 'Backup payload is invalid')
+      }
+      await repos.backup.restoreBackup({
+        workspace: parsed.data.workspace,
+        brands: parsed.data.brands,
+        posts: parsed.data.posts,
+        metricSnapshots: parsed.data.metricSnapshots,
+        creators: parsed.data.creators,
+        campaigns: parsed.data.campaigns,
+        assets: parsed.data.assets,
+        tags: parsed.data.tags,
+      })
+    } else {
+      await repos.backup.restoreBackup(payload as never)
+    }
+    return ok(repos.backup.previewBackup(await repos.backup.exportBackup()))
+  })
+
+  app.get('/api/migration/status', async () => ok(await getMigrationStatus(prisma)))
+
+  app.post('/api/migration/import', async (request) => {
+    const result = await migrateBackupToSqlite(prisma, request.body)
+    request.log.info(migrationLogLine(result))
+    return ok(result)
+  })
+
+  return app
+}

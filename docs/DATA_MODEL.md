@@ -169,6 +169,8 @@ Suggested roles: Owner, Admin, Editor, Analyst, Viewer. Enforce authorization on
 
 ## 10. Indexing guidance
 
+SQLite indexes for the local API are listed in [`docs/architecture/DATABASE_ERD.md`](architecture/DATABASE_ERD.md). IndexedDB still uses:
+
 Likely IndexedDB indexes:
 - Post: `workspaceId`, `brandId`, `platform`, `status`, `scheduledAt`, `publishedAt`, `creatorId`, `campaignId`, `updatedAt`, `deletedAt`.
 - MetricSnapshot: `postId`, `platform`, `metricKey`, `capturedAt`, `source`.

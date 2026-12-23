@@ -77,7 +77,7 @@ export const messages = {
       invalidTimezone: '时区无效',
       backupSection: 'JSON 备份 / 恢复',
       backupWarning:
-        '数据保存在当前浏览器本地存储，换设备或清站点数据会丢失。请定期导出备份。',
+        '当前若未连上本地 API，数据保存在浏览器 IndexedDB；连上 SQLite API 后，数据写入本机数据库文件。两种情况都应定期导出备份。迁移到 SQLite 时会先下载 JSON 备份，且不会删除 IndexedDB。',
       exportBackup: '导出 JSON 备份',
       chooseBackup: '选择备份文件',
       previewTitle: '恢复预览',
@@ -631,7 +631,7 @@ export const messages = {
       invalidTimezone: 'Invalid timezone',
       backupSection: 'JSON backup / restore',
       backupWarning:
-        'Data stays in this browser only. Clearing site data or switching devices will lose it. Export backups regularly.',
+        'Without the local API, data stays in this browser IndexedDB. When the SQLite API is available, data is stored in a local database file. Export backups regularly in either mode. SQLite migration downloads a JSON backup first and never deletes IndexedDB.',
       exportBackup: 'Export JSON backup',
       chooseBackup: 'Choose backup file',
       previewTitle: 'Restore preview',

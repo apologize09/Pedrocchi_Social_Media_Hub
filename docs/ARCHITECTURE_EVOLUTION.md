@@ -4,6 +4,10 @@
 React UI -> application services/use cases -> Repository interfaces -> Dexie adapters -> IndexedDB.
 Feature components must not import Dexie or access browser storage directly.
 
+## Local SQLite cut
+React UI -> repository interfaces -> HTTP adapters -> Fastify -> Prisma -> SQLite.
+Dexie remains available for tests and API fallback. Migration copies JSON backup data into SQLite and does not delete IndexedDB. Login and multi-tenant tables stay deferred.
+
 ## V2.0 SaaS
 Browser -> API client -> backend modular monolith -> auth/authorization -> application services -> PostgreSQL, object storage, queue/worker and audit log.
 Suggested stack: Node.js + TypeScript (NestJS or Fastify), PostgreSQL, Prisma or Drizzle, OpenAPI, Redis/BullMQ or managed queue, S3-compatible storage. Select hosting/auth vendor after security and deployment review. Avoid microservices until measured need.

@@ -59,7 +59,7 @@ test.describe('Phase 6 critical paths', () => {
     await expect(
       page.getByRole('heading', { name: /JSON 备份|JSON backup/i }),
     ).toBeVisible()
-    await expect(page.getByText(/建议定期备份|Clearing site data/i).first()).toBeVisible()
+    await expect(page.getByText(/建议定期备份|定期导出备份|Export backups regularly/i).first()).toBeVisible()
   })
 
   test('creates a post from the planner and keeps it after reload', async ({ page }) => {
