@@ -19,6 +19,17 @@ describe('creator platform providers', () => {
       expect(discovered.errorCode).toBe('UNAVAILABLE')
       const profile = await provider.fetchAccountProfile({ platformUserId: 'id' }, ctx)
       expect(profile.ok).toBe(false)
+      const imported = await provider.importFromUrl(
+        provider.platform === 'youtube'
+          ? 'https://www.youtube.com/@demo'
+          : provider.platform === 'instagram'
+            ? 'https://www.instagram.com/demo'
+            : provider.platform === 'facebook'
+              ? 'https://www.facebook.com/demo'
+              : 'https://www.tiktok.com/@demo',
+        ctx,
+      )
+      expect(imported.ok).toBe(true)
     }
 
     expect(fetchSpy).not.toHaveBeenCalled()

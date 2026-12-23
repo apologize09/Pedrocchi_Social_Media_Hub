@@ -17,6 +17,7 @@ import {
   tagSchema,
   workspaceSchema,
 } from '../src/domain/schemas/entities.ts'
+import { createCreatorDiscoveryService } from './creatorDiscovery.ts'
 import { createCreatorIntelCapabilitiesPort } from './creatorIntelCapabilities.ts'
 import { ApiError, ok, sendError } from './http.ts'
 import { isAllowedLocalOrigin } from './localOrigin.ts'
@@ -46,9 +47,14 @@ export async function buildServer() {
   await enableSqliteForeignKeys(prisma)
   const repos = createPrismaRepositories(prisma)
   const creatorIntel = createCreatorIntelCapabilitiesPort(prisma)
+  const discovery = createCreatorDiscoveryService(prisma)
 
   app.addHook('onRequest', async (request, reply) => {
-    if (!request.url.startsWith('/api/creator-intel')) return
+    const intelPath =
+      request.url.startsWith('/api/creator-intel') ||
+      request.url.startsWith('/api/creator-discovery') ||
+      /\/api\/creators\/[^/]+\/accounts/.test(request.url)
+    if (!intelPath) return
     const origin = request.headers.origin
     if (!isAllowedLocalOrigin(typeof origin === 'string' ? origin : undefined)) {
       return reply.status(403).send({
@@ -72,6 +78,63 @@ export async function buildServer() {
   app.get('/api/creator-intel/capabilities', async (request) => {
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
     return ok(await creatorIntel.getCapabilities(query.brandId))
+  })
+
+  app.post('/api/creator-discovery/import-url', async (request) => {
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        url: z.string().min(1),
+        platform: z.enum(['youtube', 'instagram', 'facebook', 'tiktok']).optional(),
+      })
+      .parse(request.body)
+    return ok(await discovery.importUrl(body))
+  })
+
+  app.get('/api/creator-discovery/candidates', async (request) => {
+    const query = z
+      .object({
+        brandId: z.string().min(1),
+        status: z.string().min(1).optional(),
+        page: z.coerce.number().int().positive().optional(),
+        pageSize: z.coerce.number().int().positive().optional(),
+      })
+      .parse(request.query)
+    return ok(await discovery.listCandidates(query))
+  })
+
+  app.post('/api/creator-discovery/candidates/:id/accept', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        creatorId: z.string().min(1),
+      })
+      .parse(request.body)
+    return ok(await discovery.acceptCandidate({ id, ...body }))
+  })
+
+  app.post('/api/creator-discovery/candidates/:id/reject', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ brandId: z.string().min(1) }).parse(request.body)
+    return ok(await discovery.rejectCandidate({ id, brandId: body.brandId }))
+  })
+
+  app.get('/api/creators/:id/accounts', async (request) => {
+    const { id } = request.params as { id: string }
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await discovery.listCreatorAccounts({ creatorId: id, brandId: query.brandId }))
+  })
+
+  app.post('/api/creators/:id/accounts', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        url: z.string().min(1),
+      })
+      .parse(request.body)
+    return ok(await discovery.bindAccount({ creatorId: id, ...body }))
   })
 
   app.get('/api/workspaces', async () => {
