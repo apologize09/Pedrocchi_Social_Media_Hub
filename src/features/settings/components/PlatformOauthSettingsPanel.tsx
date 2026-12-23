@@ -45,9 +45,12 @@ export function PlatformOauthSettingsPanel() {
         setOauthSuccessRedirect(next.oauthSuccessRedirect)
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : t.settings.oauthLoadFailed)
+        const message = err instanceof Error ? err.message : t.settings.oauthLoadFailed
+        setError(
+          /not found|404/i.test(message) ? t.settings.oauthApiOutdated : message || t.settings.oauthLoadFailed,
+        )
       })
-  }, [intelAvailable, t.settings.oauthLoadFailed])
+  }, [intelAvailable, t.settings.oauthApiOutdated, t.settings.oauthLoadFailed])
 
   async function copyRedirectUri() {
     try {
@@ -94,7 +97,10 @@ export function PlatformOauthSettingsPanel() {
       setTokenEncryptionKey('')
       setMessage(t.settings.oauthSaved)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.settings.oauthSaveFailed)
+      const message = err instanceof Error ? err.message : t.settings.oauthSaveFailed
+      setError(
+        /not found|404/i.test(message) ? t.settings.oauthApiOutdated : message || t.settings.oauthSaveFailed,
+      )
     } finally {
       setBusy(false)
     }
@@ -235,10 +241,11 @@ export function PlatformOauthSettingsPanel() {
             </label>
           </div>
 
-          <label className="grid gap-1 text-sm">
+          <label className="grid gap-1 text-sm" htmlFor="oauth-redirect-uri">
             <span className="text-xs text-muted-foreground">{t.settings.oauthRedirectLabel}</span>
             <div className="flex flex-wrap gap-2">
               <input
+                id="oauth-redirect-uri"
                 className="min-w-[240px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
                 value={oauthRedirectUri}
                 onChange={(event) => setOauthRedirectUri(event.target.value)}
@@ -250,9 +257,10 @@ export function PlatformOauthSettingsPanel() {
             <span className="text-xs text-muted-foreground">{t.settings.oauthRedirectHint}</span>
           </label>
 
-          <label className="grid gap-1 text-sm">
+          <label className="grid gap-1 text-sm" htmlFor="oauth-success-redirect">
             <span className="text-xs text-muted-foreground">{t.settings.oauthSuccessRedirectLabel}</span>
             <input
+              id="oauth-success-redirect"
               className="rounded border border-border bg-background px-3 py-1.5 text-sm"
               value={oauthSuccessRedirect}
               onChange={(event) => setOauthSuccessRedirect(event.target.value)}

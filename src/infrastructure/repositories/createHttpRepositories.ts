@@ -35,12 +35,23 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   })
-  const payload = (await response.json()) as ApiSuccess<T> | ApiFailure
-  if (!response.ok || !payload.ok) {
-    const message = payload.ok ? response.statusText : payload.error.message
+  const payload = (await response.json()) as ApiSuccess<T> | ApiFailure | Record<string, unknown>
+  if (!response.ok || !('ok' in payload) || payload.ok !== true) {
+    const nestedError =
+      payload && typeof payload === 'object' && 'error' in payload ? payload.error : undefined
+    const nestedMessage =
+      nestedError && typeof nestedError === 'object' && nestedError && 'message' in nestedError
+        ? nestedError.message
+        : undefined
+    const fallbackMessage =
+      payload && typeof payload === 'object' && 'message' in payload ? payload.message : undefined
+    const message =
+      (typeof nestedMessage === 'string' && nestedMessage) ||
+      (typeof fallbackMessage === 'string' && fallbackMessage) ||
+      response.statusText
     throw new Error(message)
   }
-  return payload.data
+  return (payload as ApiSuccess<T>).data
 }
 
 function queryString(params: Record<string, string | number | boolean | undefined>): string {
