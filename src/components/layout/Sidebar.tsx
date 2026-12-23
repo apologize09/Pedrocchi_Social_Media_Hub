@@ -3,6 +3,7 @@ import {
   CalendarRange,
   FileText,
   LayoutDashboard,
+  LineChart,
   Settings,
   Users,
 } from 'lucide-react'
@@ -15,6 +16,7 @@ const navItems = [
   { to: '/overview', key: 'overview', icon: LayoutDashboard },
   { to: '/content-planner', key: 'contentPlanner', icon: CalendarRange },
   { to: '/analytics', key: 'analytics', icon: BarChart3 },
+  { to: '/creator-analytics', key: 'creatorAnalytics', icon: LineChart },
   { to: '/creators', key: 'creators', icon: Users },
   { to: '/reports', key: 'reports', icon: FileText },
   { to: '/settings', key: 'settings', icon: Settings },

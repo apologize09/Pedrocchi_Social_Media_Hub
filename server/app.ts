@@ -18,6 +18,7 @@ import {
   workspaceSchema,
 } from '../src/domain/schemas/entities.ts'
 import { createCreatorDiscoveryService } from './creatorDiscovery.ts'
+import { createCreatorIntelAnalyticsService } from './creatorIntelAnalytics.ts'
 import { createCreatorIntelCapabilitiesPort } from './creatorIntelCapabilities.ts'
 import { createPlatformAuthService } from './platformAuth.ts'
 import { createSyncJobService } from './sync/jobRunner.ts'
@@ -53,6 +54,7 @@ export async function buildServer() {
   const discovery = createCreatorDiscoveryService(prisma)
   const platformAuth = createPlatformAuthService(prisma)
   const syncJobs = createSyncJobService(prisma)
+  const intelAnalytics = createCreatorIntelAnalyticsService(prisma)
 
   app.addHook('onRequest', async (request, reply) => {
     const intelPath =
@@ -61,7 +63,9 @@ export async function buildServer() {
       request.url.startsWith('/api/platform-authorizations') ||
       request.url.startsWith('/api/creator-sync') ||
       /\/api\/creators\/[^/]+\/accounts/.test(request.url) ||
-      /\/api\/creators\/[^/]+\/contents/.test(request.url)
+      /\/api\/creators\/[^/]+\/contents/.test(request.url) ||
+      request.url.startsWith('/api/creator-contents') ||
+      request.url.startsWith('/api/creator-accounts')
     if (!intelPath) return
     const origin = request.headers.origin
     if (!isAllowedLocalOrigin(typeof origin === 'string' ? origin : undefined)) {
@@ -223,6 +227,29 @@ export async function buildServer() {
   app.get('/api/creator-sync/jobs', async (request) => {
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
     return ok(await syncJobs.list(query.brandId))
+  })
+
+  app.get('/api/creator-intel/analytics', async (request) => {
+    const query = z
+      .object({
+        brandId: z.string().min(1),
+        platform: z.string().min(1).optional(),
+        creatorId: z.string().min(1).optional(),
+      })
+      .parse(request.query)
+    return ok(await intelAnalytics.getAnalytics(query))
+  })
+
+  app.get('/api/creator-contents/:id/metrics', async (request) => {
+    const { id } = request.params as { id: string }
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await intelAnalytics.listContentMetrics(id, query.brandId))
+  })
+
+  app.get('/api/creator-accounts/:id/metrics', async (request) => {
+    const { id } = request.params as { id: string }
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await intelAnalytics.listAccountMetrics(id, query.brandId))
   })
 
   app.get('/api/creators/:id/contents', async (request) => {

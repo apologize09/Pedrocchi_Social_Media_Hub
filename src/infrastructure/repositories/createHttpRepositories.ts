@@ -460,6 +460,65 @@ export async function listCreatorContents(input: { creatorId: string; brandId: s
   )
 }
 
+export interface CreatorIntelAnalyticsResponse {
+  brandId: string
+  contentCount: number
+  accountCount: number
+  totals: {
+    views: string | null
+    reach: string | null
+    impressions: string | null
+    likes: string | null
+    comments: string | null
+    shares: string | null
+    saves: string | null
+  }
+  coverage: Record<string, { knownCount: number; missingCount: number }>
+  followerCount: string | null
+  followerCoverage: { knownCount: number; missingCount: number }
+  byPlatform: Array<{
+    platform: string
+    contentCount: number
+    views: string | null
+    likes: string | null
+    comments: string | null
+  }>
+  byCreator: Array<{
+    creatorId: string
+    creatorName: string
+    contentCount: number
+    views: string | null
+    likes: string | null
+    comments: string | null
+  }>
+  topContents: Array<{
+    id: string
+    creatorName: string
+    platform: string
+    title: string | null
+    views: string | null
+    likes: string | null
+    comments: string | null
+    reach: string | null
+    impressions: string | null
+  }>
+  trend: Array<{
+    captureBucket: string
+    views: string | null
+    likes: string | null
+  }>
+}
+
+export async function fetchCreatorIntelAnalytics(input: {
+  brandId: string
+  platform?: string
+  creatorId?: string
+}) {
+  return api<CreatorIntelAnalyticsResponse>(
+    `/api/creator-intel/analytics${queryString(input)}`,
+  )
+}
+
 export async function fetchMigrationStatus() {
   return api<{
     migrated: boolean
