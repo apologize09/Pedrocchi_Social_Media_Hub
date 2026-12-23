@@ -231,6 +231,18 @@ export async function buildServer() {
     return ok(await syncJobs.list(query.brandId))
   })
 
+  app.get('/api/creator-sync/jobs/:id/logs', async (request) => {
+    const { id } = request.params as { id: string }
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await syncJobs.listLogs(id, query.brandId))
+  })
+
+  app.post('/api/creator-sync/jobs/:id/retry', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ brandId: z.string().min(1) }).parse(request.body)
+    return ok(await syncJobs.retry(id, body.brandId))
+  })
+
   app.get('/api/creator-intel/insights', async (request) => {
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
     return ok(await intelInsights.getInsights(query.brandId))

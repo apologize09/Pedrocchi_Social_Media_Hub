@@ -147,6 +147,9 @@ describe('Creators page edit/delete', () => {
       if (url.includes('/contents')) {
         return jsonOk([])
       }
+      if (url.startsWith('/api/creator-sync/jobs')) {
+        return jsonOk([])
+      }
       throw new Error(`Unexpected fetch ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)

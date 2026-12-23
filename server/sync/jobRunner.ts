@@ -135,6 +135,54 @@ export function createSyncJobService(prisma: PrismaClient) {
       })
       return rows.map(publicJob)
     },
+
+    async listLogs(jobId: string, brandId: string) {
+      const job = await prisma.creatorSyncJob.findUnique({ where: { id: jobId } })
+      if (!job || job.brandId !== brandId) {
+        throw new ApiError(404, 'NOT_FOUND', 'Sync job not found')
+      }
+      const rows = await prisma.creatorSyncLog.findMany({
+        where: { jobId: job.id, brandId },
+        orderBy: { createdAt: 'asc' },
+      })
+      return rows.map((row) => {
+        const details =
+          row.detailsJson && typeof row.detailsJson === 'object' && !Array.isArray(row.detailsJson)
+            ? (row.detailsJson as { code?: unknown })
+            : null
+        return {
+          id: row.id,
+          jobId: row.jobId,
+          level: row.level,
+          message: row.message,
+          code: typeof details?.code === 'string' ? details.code : null,
+          createdAt: row.createdAt.toISOString(),
+        }
+      })
+    },
+
+    async retry(jobId: string, brandId: string) {
+      const job = await prisma.creatorSyncJob.findUnique({ where: { id: jobId } })
+      if (!job || job.brandId !== brandId) {
+        throw new ApiError(404, 'NOT_FOUND', 'Sync job not found')
+      }
+      if ((ACTIVE_STATUSES as readonly string[]).includes(job.status)) {
+        return publicJob(job)
+      }
+      if (!job.platformAccountId) {
+        throw new ApiError(409, 'CONFLICT', 'Sync job has no platform account to retry')
+      }
+      const next = await this.enqueue({
+        brandId,
+        platformAccountId: job.platformAccountId,
+        jobType: job.jobType,
+      })
+      const created = await prisma.creatorSyncJob.findUnique({ where: { id: next.id } })
+      if (created) {
+        await writeLog(prisma, created, 'info', `Retry requested from job ${job.id}`)
+      }
+      return next
+    },
   }
 }
 

@@ -309,10 +309,28 @@ export interface CreatorIntelContent {
 
 export interface CreatorIntelSyncJob {
   id: string
+  brandId?: string
+  creatorId?: string | null
   platformAccountId: string | null
+  platform?: string | null
+  jobType?: string
   status: string
+  attempt?: number
+  pageCursor?: string | null
   errorCode: string | null
   errorMessage: string | null
+  createdAt?: string
+  updatedAt?: string
+  finishedAt?: string | null
+}
+
+export interface CreatorIntelSyncLog {
+  id: string
+  jobId: string
+  level: string
+  message: string
+  code: string | null
+  createdAt: string
 }
 
 export interface CreatorIntelSearchResult {
@@ -451,6 +469,23 @@ export async function enqueueCreatorSyncJob(input: { brandId: string; platformAc
   return api<CreatorIntelSyncJob>('/api/creator-sync/jobs', {
     method: 'POST',
     body: JSON.stringify(input),
+  })
+}
+
+export async function listCreatorSyncJobs(brandId: string) {
+  return api<CreatorIntelSyncJob[]>(`/api/creator-sync/jobs${queryString({ brandId })}`)
+}
+
+export async function listCreatorSyncJobLogs(input: { jobId: string; brandId: string }) {
+  return api<CreatorIntelSyncLog[]>(
+    `/api/creator-sync/jobs/${input.jobId}/logs${queryString({ brandId: input.brandId })}`,
+  )
+}
+
+export async function retryCreatorSyncJob(input: { jobId: string; brandId: string }) {
+  return api<CreatorIntelSyncJob>(`/api/creator-sync/jobs/${input.jobId}/retry`, {
+    method: 'POST',
+    body: JSON.stringify({ brandId: input.brandId }),
   })
 }
 
