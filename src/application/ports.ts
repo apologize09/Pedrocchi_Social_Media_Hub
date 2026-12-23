@@ -8,6 +8,7 @@ import type {
   Tag,
   Workspace,
 } from '@/domain/entities'
+import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/types'
 import type { BackupRecords } from '@/domain/schemas/entities'
 
 export interface PaginatedResult<T> {
@@ -109,6 +110,10 @@ export interface BackupRepository {
     assets: number
     tags: number
   }
+}
+
+export interface CreatorIntelCapabilitiesPort {
+  getCapabilities(brandId: string): Promise<CreatorIntelCapabilitiesResponse>
 }
 
 export interface AppRepositories {

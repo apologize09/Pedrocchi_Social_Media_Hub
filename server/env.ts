@@ -31,6 +31,19 @@ export const serverEnv = {
   get databaseUrl() {
     return process.env.DATABASE_URL ?? 'file:../data/pedrocchi.db'
   },
+  get youtubeApiKey() {
+    const value = process.env.YOUTUBE_API_KEY?.trim()
+    return value ? value : undefined
+  },
+  get googleOauthConfigured() {
+    return Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID?.trim())
+  },
+  get metaOauthConfigured() {
+    return Boolean(process.env.META_OAUTH_CLIENT_ID?.trim())
+  },
+  get tiktokOauthConfigured() {
+    return Boolean(process.env.TIKTOK_OAUTH_CLIENT_ID?.trim())
+  },
   dataDir: path.join(rootDir, 'data'),
   backupDir: path.join(rootDir, 'backups'),
 }
