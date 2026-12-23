@@ -17,7 +17,9 @@ import {
   tagSchema,
   workspaceSchema,
 } from '../src/domain/schemas/entities.ts'
+import { createCreatorIntelCapabilitiesPort } from './creatorIntelCapabilities.ts'
 import { ApiError, ok, sendError } from './http.ts'
+import { isAllowedLocalOrigin } from './localOrigin.ts'
 import { getMigrationStatus, migrateBackupToSqlite, migrationLogLine } from './migration.ts'
 import { enableSqliteForeignKeys, getPrisma } from './prisma.ts'
 import { createPrismaRepositories } from './repositories.ts'
@@ -43,6 +45,18 @@ export async function buildServer() {
   const prisma = getPrisma()
   await enableSqliteForeignKeys(prisma)
   const repos = createPrismaRepositories(prisma)
+  const creatorIntel = createCreatorIntelCapabilitiesPort(prisma)
+
+  app.addHook('onRequest', async (request, reply) => {
+    if (!request.url.startsWith('/api/creator-intel')) return
+    const origin = request.headers.origin
+    if (!isAllowedLocalOrigin(typeof origin === 'string' ? origin : undefined)) {
+      return reply.status(403).send({
+        ok: false,
+        error: { code: 'FORBIDDEN', message: 'Creator intelligence APIs accept local origins only' },
+      })
+    }
+  })
 
   app.setErrorHandler((error, _request, reply) => sendError(reply, error))
 
@@ -54,6 +68,11 @@ export async function buildServer() {
   )
 
   app.get('/api/platforms', async () => ok(PLATFORMS))
+
+  app.get('/api/creator-intel/capabilities', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await creatorIntel.getCapabilities(query.brandId))
+  })
 
   app.get('/api/workspaces', async () => {
     const workspace = await repos.workspaces.getPrimary()
