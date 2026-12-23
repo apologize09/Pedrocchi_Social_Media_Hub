@@ -180,7 +180,7 @@ export function CreatorAnalyticsPage() {
           <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
             <h3 className="text-base font-semibold">{t.creatorAnalytics.byPlatform}</h3>
             {data.byPlatform.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">{t.creatorAnalytics.empty}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t.creatorAnalytics.noRows}</p>
             ) : (
               <table className="mt-3 w-full text-left text-sm">
                 <thead>
@@ -208,7 +208,7 @@ export function CreatorAnalyticsPage() {
           <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
             <h3 className="text-base font-semibold">{t.creatorAnalytics.byCreator}</h3>
             {data.byCreator.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">{t.creatorAnalytics.empty}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t.creatorAnalytics.noRows}</p>
             ) : (
               <table className="mt-3 w-full text-left text-sm">
                 <thead>
@@ -236,7 +236,7 @@ export function CreatorAnalyticsPage() {
           <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
             <h3 className="text-base font-semibold">{t.creatorAnalytics.topContents}</h3>
             {data.topContents.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">{t.creatorAnalytics.empty}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t.creatorAnalytics.noRows}</p>
             ) : (
               <table className="mt-3 w-full text-left text-sm">
                 <thead>
