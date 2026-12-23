@@ -4,6 +4,7 @@ import {
   FileText,
   LayoutDashboard,
   LineChart,
+  Lightbulb,
   Settings,
   Users,
 } from 'lucide-react'
@@ -17,6 +18,7 @@ const navItems = [
   { to: '/content-planner', key: 'contentPlanner', icon: CalendarRange },
   { to: '/analytics', key: 'analytics', icon: BarChart3 },
   { to: '/creator-analytics', key: 'creatorAnalytics', icon: LineChart },
+  { to: '/creator-insights', key: 'creatorInsights', icon: Lightbulb },
   { to: '/creators', key: 'creators', icon: Users },
   { to: '/reports', key: 'reports', icon: FileText },
   { to: '/settings', key: 'settings', icon: Settings },

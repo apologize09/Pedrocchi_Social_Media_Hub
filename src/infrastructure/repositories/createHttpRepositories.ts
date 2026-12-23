@@ -509,6 +509,48 @@ export interface CreatorIntelAnalyticsResponse {
   }>
 }
 
+export interface CreatorIntelInsight {
+  id: string
+  category: 'executive_summary' | 'what_worked' | 'creator' | 'data_limitation'
+  code:
+    | 'no_authorization'
+    | 'no_authorized_content'
+    | 'missing_views'
+    | 'top_content'
+    | 'top_creator'
+    | 'follower_snapshot'
+    | 'small_sample'
+    | 'authorized_summary'
+  params: Record<string, string>
+  evidence: Array<{
+    label: string
+    value: string
+    source: string
+    capturedAt: string | null
+  }>
+  confidence: 'high' | 'medium' | 'low'
+  sampleSize: number
+  source: string
+  capturedAt: string | null
+}
+
+export interface CreatorIntelInsightsResponse {
+  brandId: string
+  generatedAt: string
+  provider: string
+  source: string
+  authorizedAccountCount: number
+  unauthorizedAccountCount: number
+  contentCount: number
+  insights: CreatorIntelInsight[]
+}
+
+export async function fetchCreatorIntelInsights(brandId: string) {
+  return api<CreatorIntelInsightsResponse>(
+    `/api/creator-intel/insights${queryString({ brandId })}`,
+  )
+}
+
 export async function fetchCreatorIntelAnalytics(input: {
   brandId: string
   platform?: string

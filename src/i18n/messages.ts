@@ -12,6 +12,7 @@ export const messages = {
       contentPlanner: '内容规划',
       analytics: '数据分析',
       creatorAnalytics: '情报分析',
+      creatorInsights: '情报洞察',
       creators: '创作者',
       reports: '报告',
       settings: '设置',
@@ -52,6 +53,11 @@ export const messages = {
         title: '情报分析',
         description: '只基于已采集的创作者作品快照。与现有数据分析并列，缺失指标显示为 —。',
         hint: '不读取内容规划帖子，也不改现有 KPI。',
+      },
+      creatorInsights: {
+        title: '情报洞察',
+        description: '只用已授权且已采集的快照生成观察。每条洞察标明来源与采集时间。',
+        hint: '未授权账号不会进入洞察，也不会扩大采集。',
       },
       creators: {
         title: '创作者',
@@ -508,6 +514,57 @@ export const messages = {
         reach: '触达',
         impressions: '曝光',
       },
+      openInsights: '查看情报洞察',
+    },
+    creatorInsights: {
+      dexieNotice: '情报洞察需要本地 SQLite API。当前 Dexie 模式不会读取已授权采集数据。',
+      loadFailed: '情报洞察加载失败',
+      loading: '正在加载情报洞察…',
+      backToAnalytics: '返回情报分析',
+      source: '来源',
+      capturedAt: '采集时间',
+      sampleSize: '样本量',
+      meta: '提供方 {provider} · 生成于 {generatedAt} · 数据来源 {source}',
+      categories: {
+        executive_summary: '摘要',
+        what_worked: '表现观察',
+        creator: '创作者',
+        data_limitation: '数据限制',
+      },
+      codes: {
+        no_authorization: {
+          title: '还没有已授权账号',
+          claim: '当前没有有效授权连接。未授权账号不会生成表现洞察，也不会扩大采集。',
+        },
+        no_authorized_content: {
+          title: '已授权账号还没有作品',
+          claim: '已授权账号 {authorizedAccountCount} 个，但还没有已同步作品。',
+        },
+        missing_views: {
+          title: '部分作品缺少观看',
+          claim: '{contentCount} 条已授权作品中有 {missingViews} 条观看为空。缺失值保持为空，不记为 0。',
+        },
+        top_content: {
+          title: '已授权作品中的最高观看',
+          claim: '{title} 的观看为 {views}。',
+        },
+        top_creator: {
+          title: '已授权作品观看合计最高的创作者',
+          claim: '{creatorName} 的已授权作品观看合计为 {views}。',
+        },
+        follower_snapshot: {
+          title: '已授权账号粉丝快照',
+          claim: '{displayName} 最近一次粉丝数为 {followerCount}。',
+        },
+        small_sample: {
+          title: '样本量较小',
+          claim: '已授权作品 {contentCount} 条，其中 {knownViewCount} 条有观看。样本不足时只作观察。',
+        },
+        authorized_summary: {
+          title: '已授权采集摘要',
+          claim: '已授权账号 {authorizedAccountCount} 个，作品 {contentCount} 条，其中 {knownViewCount} 条有观看。',
+        },
+      },
     },
     reports: {
       kind: '报告类型',
@@ -657,6 +714,7 @@ export const messages = {
       contentPlanner: 'Content Planner',
       analytics: 'Analytics',
       creatorAnalytics: 'Intel analytics',
+      creatorInsights: 'Intel insights',
       creators: 'Creators',
       reports: 'Reports',
       settings: 'Settings',
@@ -699,6 +757,12 @@ export const messages = {
         description:
           'Reads collected creator content snapshots only. Sits beside existing Analytics; missing metrics show as —.',
         hint: 'Does not read planner posts or change existing KPIs.',
+      },
+      creatorInsights: {
+        title: 'Intel insights',
+        description:
+          'Builds observations only from authorized, collected snapshots. Each insight cites source and capture time.',
+        hint: 'Unauthorized accounts stay out of insights and collection is not expanded.',
       },
       creators: {
         title: 'Creators',
@@ -1170,6 +1234,62 @@ export const messages = {
         comments: 'Comments',
         reach: 'Reach',
         impressions: 'Impressions',
+      },
+      openInsights: 'Open intel insights',
+    },
+    creatorInsights: {
+      dexieNotice:
+        'Intel insights need the local SQLite API. Dexie mode does not read authorized collected data.',
+      loadFailed: 'Failed to load intel insights',
+      loading: 'Loading intel insights…',
+      backToAnalytics: 'Back to intel analytics',
+      source: 'Source',
+      capturedAt: 'Captured at',
+      sampleSize: 'Sample size',
+      meta: 'Provider {provider} · generated {generatedAt} · source {source}',
+      categories: {
+        executive_summary: 'Summary',
+        what_worked: 'Observation',
+        creator: 'Creator',
+        data_limitation: 'Data limitation',
+      },
+      codes: {
+        no_authorization: {
+          title: 'No authorized accounts yet',
+          claim:
+            'There is no active authorization. Unauthorized accounts do not generate performance insights, and collection is not expanded.',
+        },
+        no_authorized_content: {
+          title: 'Authorized accounts have no content yet',
+          claim: '{authorizedAccountCount} authorized accounts have no synced content yet.',
+        },
+        missing_views: {
+          title: 'Some content is missing views',
+          claim:
+            '{missingViews} of {contentCount} authorized contents have empty views. Missing values stay empty and are not stored as 0.',
+        },
+        top_content: {
+          title: 'Highest views among authorized content',
+          claim: '{title} has {views} views.',
+        },
+        top_creator: {
+          title: 'Creator with the highest authorized views',
+          claim: '{creatorName} has {views} authorized content views.',
+        },
+        follower_snapshot: {
+          title: 'Authorized account follower snapshot',
+          claim: '{displayName} last recorded {followerCount} followers.',
+        },
+        small_sample: {
+          title: 'Sample is small',
+          claim:
+            '{contentCount} authorized contents include {knownViewCount} with views. Small samples stay observational.',
+        },
+        authorized_summary: {
+          title: 'Authorized collection summary',
+          claim:
+            '{authorizedAccountCount} authorized accounts, {contentCount} contents, {knownViewCount} with views.',
+        },
       },
     },
     reports: {

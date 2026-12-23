@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { getLocalRepositories, isCreatorIntelAvailable } from '@/app/services'
 import type { Creator } from '@/domain/entities'
@@ -101,6 +102,11 @@ export function CreatorAnalyticsPage() {
           {t.pages.creatorAnalytics.title}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t.pages.creatorAnalytics.description}</p>
+        <p className="mt-2 text-sm">
+          <Link className="text-brand underline-offset-2 hover:underline" to="/creator-insights">
+            {t.creatorAnalytics.openInsights}
+          </Link>
+        </p>
       </header>
 
       {!intelAvailable ? (
