@@ -139,6 +139,7 @@ export function ReportsPage() {
         labels: {
           views: t.analytics.rank.views,
           reach: t.analytics.rank.reach,
+          impressions: t.analytics.rank.impressions,
           engagements: t.analytics.rank.engagements,
           rate: t.analytics.rank.rate,
           target: t.analytics.rank.target,

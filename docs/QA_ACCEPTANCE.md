@@ -2,7 +2,7 @@
 
 This file is the current acceptance record for the stacked V1.0 / V1.5 branch tip. Checkbox state follows source code and executed tests, not earlier phase notes. `RELEASE_AUDIT_REPORT.md` remains a dated snapshot from 2026-12-21 and is not rewritten here.
 
-Last reconciled: 2026-12-22 (Asia/Shanghai). Detail-drawer per-platform save is included on this stacked branch.
+Last reconciled: 2026-12-23 (Asia/Shanghai). Detail-drawer per-platform save and impressions KPI/report totals are included on this stacked branch.
 
 ## 1. Quality gates
 
@@ -15,7 +15,7 @@ Required commands (adapt only if repository scripts differ):
 
 No critical failure may be waived silently. Record any approved exception.
 
-Latest local run on this stack, 2026-12-22: lint 0 errors / 3 existing warnings; typecheck pass; 86 unit tests passed; production build pass; desktop and tablet E2E 10/10.
+Latest local run on this stack, 2026-12-23: lint 0 errors / 3 existing warnings; typecheck pass; 86 unit tests and 8 SQLite/API tests passed; production build pass; desktop and tablet E2E 10/10.
 
 ## 2. Unit tests
 
@@ -106,7 +106,7 @@ Documented, not yet automated:
 
 ### Data correctness
 - [x] Views/Reach/Impressions stay separate in aggregation, coverage, charts, import, and CSV/XLSX export.
-- [ ] Overview and Analytics KPI cards, plus the report KPI and platform tables, still omit Impressions totals.
+- [x] Overview and Analytics KPI cards, plus the report KPI and platform tables, show Impressions totals separately from Views and Reach.
 - [x] Null semantics respected.
 - [x] Metric formulas tested.
 - [x] Workspace timezone and week start are editable in Settings. Date-only imports and period ranges use the workspace timezone. Defaults remain provisional UTC / Monday.
@@ -173,8 +173,8 @@ Documented, not yet automated:
 ### Phase 4 — Overview, Analytics, creator ranking
 - [x] Pure metric aggregation with null≠0, weighted rates, coverage, and prior-period comparison.
 - [x] Shared date-range/filter model across Overview, Analytics, and Creators.
-- [x] Overview KPI cards for content, views, reach, engagements, weighted rate, and target achievement; trend; platform/content-type breakdown; top posts; upcoming; needs attention.
-- [ ] Overview and Analytics KPI cards do not show an Impressions total.
+- [x] Overview KPI cards for content, views, reach, impressions, engagements, weighted rate, and target achievement; trend; platform/content-type breakdown; top posts; upcoming; needs attention.
+- [x] Overview and Analytics KPI cards show an Impressions total, kept distinct from Views and Reach.
 - [x] Analytics dimensions, engagement breakdown, campaign table, posting frequency, creator ranking.
 - [x] Creators directory + ranking with minimum sample-size control; Unassigned retained.
 - [x] First workspace creation seeds `[demo]`-tagged sample data; Settings can load it again. Clearing content does not recreate demo data on reload.
@@ -206,14 +206,13 @@ Documented, not yet automated:
 
 These items are implemented incompletely or only as known limitations. They are not V2 scope.
 
-1. Overview / Analytics KPI cards, and the report KPI and platform tables, omit Impressions totals.
-2. PDF is browser print. Missing repeating headers/footers, page numbers, demo watermark, and data-updated time.
-3. Settings can edit timezone and week start, and can reload demo data. There is no one-click clear-demo or reset-workspace action.
-4. Planner list-row inline edits still apply one status or date patch to every sibling in a grouped row. Detail-drawer save now keeps those fields per platform.
-5. Import commit is not wrapped in one transaction.
-6. Trend chart uses a shared Y axis for views, reach, and engagements.
-7. Single-page `posts.list` still caps at 10,000 rows; full-load paths paginate.
-8. Production main bundle is larger than 500 kB.
-9. `main` does not yet contain application code.
+1. PDF is browser print. Missing repeating headers/footers, page numbers, demo watermark, and data-updated time.
+2. Settings can edit timezone and week start, and can reload demo data. There is no one-click clear-demo or reset-workspace action.
+3. Planner list-row inline edits still apply one status or date patch to every sibling in a grouped row. Detail-drawer save now keeps those fields per platform.
+4. Import commit is not wrapped in one transaction.
+5. Trend chart uses a shared Y axis for views, reach, and engagements.
+6. Single-page `posts.list` still caps at 10,000 rows; full-load paths paginate.
+7. Production main bundle is larger than 500 kB.
+8. `main` does not yet contain application code.
 
 Release to empty `main` still requires an explicit merge decision after this stack is reviewable. This document does not authorize that merge.

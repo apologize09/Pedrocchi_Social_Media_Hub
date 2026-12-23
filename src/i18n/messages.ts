@@ -380,6 +380,7 @@ export const messages = {
         platforms: '平台',
         views: '观看',
         reach: '触达',
+        impressions: '曝光',
         engagements: '互动',
         rate: '加权互动率',
         avgViews: '篇均观看',
@@ -493,7 +494,7 @@ export const messages = {
       },
       appendix: {
         coverageNote:
-          '观看覆盖 {views}；触达覆盖 {reach}；合格已发布帖 {eligible}。',
+          '观看覆盖 {views}；触达覆盖 {reach}；曝光覆盖 {impressions}；合格已发布帖 {eligible}。',
         provider: '洞察提供方：local-rules-v1',
         thresholds:
           '阈值：计划完成率≥{planRatio}，高表现≥{highPerformer}×中位数，低互动≤{lowEngagement}×中位数，目标≥{target}%，覆盖≥{coverage}%，最小样本={minSample}',
@@ -945,6 +946,7 @@ export const messages = {
         platforms: 'Platforms',
         views: 'Views',
         reach: 'Reach',
+        impressions: 'Impressions',
         engagements: 'Engagements',
         rate: 'Weighted rate',
         avgViews: 'Avg views/post',
@@ -1060,7 +1062,7 @@ export const messages = {
       },
       appendix: {
         coverageNote:
-          'Views coverage {views}; reach coverage {reach}; eligible published posts {eligible}.',
+          'Views coverage {views}; reach coverage {reach}; impressions coverage {impressions}; eligible published posts {eligible}.',
         provider: 'Insight provider: local-rules-v1',
         thresholds:
           'Thresholds: planRatio≥{planRatio}, highPerformer≥{highPerformer}× median, lowEngagement≤{lowEngagement}× median, target≥{target}%, coverage≥{coverage}%, minSample={minSample}',

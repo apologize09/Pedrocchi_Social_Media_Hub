@@ -42,6 +42,18 @@ describe('Overview analytics page', () => {
       source: 'manual',
       createdAt: now,
     })
+    await repos.metricSnapshots.create({
+      id: createId(),
+      workspaceId: workspace.id,
+      brandId: brand.id,
+      postId: created.id,
+      platform: 'instagram',
+      metricKey: 'impressions',
+      metricValue: 84,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
 
     render(
       <LocaleProvider>
@@ -53,6 +65,10 @@ describe('Overview analytics page', () => {
 
     expect(await screen.findByRole('heading', { name: '总览' })).toBeInTheDocument()
     expect(await screen.findByText('内容数')).toBeInTheDocument()
+    expect(screen.getByText('观看合计')).toBeInTheDocument()
+    expect(screen.getByText('触达合计')).toBeInTheDocument()
+    expect(screen.getByText('曝光合计')).toBeInTheDocument()
+    expect(screen.getByText('84')).toBeInTheDocument()
     expect(screen.getByText('数据覆盖')).toBeInTheDocument()
   })
 })
