@@ -175,6 +175,117 @@ describe('Creators page edit/delete', () => {
     })
     expect(postsAfter.total).toBe(postsBefore.total)
   })
+
+  it('previews platform profile URLs and binds only after confirmation', async () => {
+    const user = userEvent.setup()
+    const boot = await bootstrapLocalWorkspace(getLocalRepositories())
+    const creator = {
+      id: 'creator-url-bind',
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      name: 'URL Bind Creator',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    await getLocalRepositories().creators.upsert(creator)
+    const postsBefore = await getLocalRepositories().posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+    })
+
+    const accounts: Array<Record<string, unknown>> = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.startsWith('/api/creator-intel/capabilities')) {
+        return jsonOk({
+          backend: 'sqlite',
+          brandId: boot.brand.id,
+          workspaceId: boot.workspace.id,
+          youtubeApiKeyConfigured: false,
+          oauthConfigured: { google: false, meta: false, tiktok: false },
+          platforms: ['youtube', 'instagram', 'facebook', 'tiktok'].map((platform) => ({
+            platform,
+            publicAccountDiscovery: false,
+            urlImport: true,
+            fetchAccountProfile: false,
+            fetchContentList: false,
+            fetchContentMetrics: false,
+            fetchAccountMetrics: false,
+            supportsIncrementalSync: false,
+            supportsBatchMetrics: false,
+            requiresOauth: true,
+            requiresPlatformReview: true,
+            notes: [],
+          })),
+        })
+      }
+      if (url.startsWith('/api/creator-discovery/candidates') && (!init || init.method === undefined)) {
+        return jsonOk({ items: [], total: 0, page: 1, pageSize: 50 })
+      }
+      if (url.includes('/accounts') && init?.method === 'POST') {
+        const account = {
+          id: 'acct-yt',
+          creatorId: creator.id,
+          platform: 'youtube',
+          platformUserId: 'confirmhandle',
+          handle: 'confirmhandle',
+          displayName: 'confirmhandle',
+          profileUrl: 'https://youtube.com/@confirmhandle',
+          status: 'unlinked',
+        }
+        accounts.splice(0, accounts.length, account)
+        return jsonOk(account)
+      }
+      if (url.includes('/accounts')) {
+        return jsonOk(accounts)
+      }
+      if (url.startsWith('/api/platform-authorizations')) {
+        return jsonOk([])
+      }
+      if (url.includes('/contents')) {
+        return jsonOk([])
+      }
+      if (url.startsWith('/api/creator-sync/jobs')) {
+        return jsonOk([])
+      }
+      throw new Error(`Unexpected fetch ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    setCreatorIntelAvailableForTests(true)
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/creators']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '发现与平台账号' })).toBeInTheDocument()
+    const directory = screen.getByRole('heading', { name: '创作者目录' }).closest('section') as HTMLElement
+    const row = within(directory).getByText('URL Bind Creator').closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: '查看账号' }))
+
+    await user.type(
+      screen.getByPlaceholderText('https://www.youtube.com/@handle 或 /channel/...'),
+      'https://www.youtube.com/@confirmhandle',
+    )
+    expect(screen.getByRole('button', { name: '确认绑定' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '解析并预览' }))
+    expect(await screen.findByText('请确认以下账号后再绑定。')).toBeInTheDocument()
+    expect(screen.getByText('confirmhandle · https://youtube.com/@confirmhandle')).toBeInTheDocument()
+    expect(accounts).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: '确认绑定' }))
+    expect(await screen.findByText('已绑定平台账号')).toBeInTheDocument()
+    expect(accounts).toHaveLength(1)
+
+    const postsAfter = await getLocalRepositories().posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+    })
+    expect(postsAfter.total).toBe(postsBefore.total)
+  })
 })
 
 function jsonOk(data: unknown) {
