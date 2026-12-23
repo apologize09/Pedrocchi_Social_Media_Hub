@@ -4,6 +4,9 @@ import type { IntelPlatform, ProviderCapabilities } from './types'
 
 export interface CapabilityRuntime {
   youtubeApiKeyConfigured: boolean
+  googleOauthConfigured?: boolean
+  metaOauthConfigured?: boolean
+  tiktokOauthConfigured?: boolean
 }
 
 const PHASE1_NOTES: Record<IntelPlatform, string[]> = {
@@ -34,16 +37,22 @@ export function declarePlatformCapabilities(
   runtime: CapabilityRuntime,
 ): ProviderCapabilities {
   const publicAccountDiscovery = platform === 'youtube' && runtime.youtubeApiKeyConfigured
+  const authorized =
+    platform === 'youtube'
+      ? Boolean(runtime.googleOauthConfigured)
+      : platform === 'tiktok'
+        ? Boolean(runtime.tiktokOauthConfigured)
+        : Boolean(runtime.metaOauthConfigured)
   return {
     platform,
     publicAccountDiscovery,
     urlImport: true,
-    fetchAccountProfile: false,
-    fetchContentList: false,
-    fetchContentMetrics: false,
-    fetchAccountMetrics: false,
-    supportsIncrementalSync: false,
-    supportsBatchMetrics: false,
+    fetchAccountProfile: authorized,
+    fetchContentList: authorized,
+    fetchContentMetrics: authorized,
+    fetchAccountMetrics: authorized,
+    supportsIncrementalSync: authorized,
+    supportsBatchMetrics: authorized,
     requiresOauth: true,
     requiresPlatformReview: true,
     notes: PHASE1_NOTES[platform],

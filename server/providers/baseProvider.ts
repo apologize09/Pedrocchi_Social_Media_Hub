@@ -21,6 +21,9 @@ export abstract class BaseCreatorPlatformProvider implements CreatorPlatformProv
   capabilities(): ProviderCapabilities {
     return declarePlatformCapabilities(this.platform, {
       youtubeApiKeyConfigured: Boolean(serverEnv.youtubeApiKey),
+      googleOauthConfigured: serverEnv.googleOauthConfigured,
+      metaOauthConfigured: serverEnv.metaOauthConfigured,
+      tiktokOauthConfigured: serverEnv.tiktokOauthConfigured,
     })
   }
 

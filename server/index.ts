@@ -2,14 +2,17 @@ import { mkdir } from 'node:fs/promises'
 
 import { buildServer } from './app.ts'
 import { serverEnv } from './env.ts'
-import { disconnectPrisma } from './prisma.ts'
+import { disconnectPrisma, getPrisma } from './prisma.ts'
+import { createSyncJobRunner } from './sync/jobRunner.ts'
 
 await mkdir(serverEnv.dataDir, { recursive: true })
 await mkdir(serverEnv.backupDir, { recursive: true })
 
 const app = await buildServer()
+const stopWorker = process.env.VITEST ? () => undefined : createSyncJobRunner(getPrisma()).start()
 
 const shutdown = async () => {
+  stopWorker()
   await app.close()
   await disconnectPrisma()
 }

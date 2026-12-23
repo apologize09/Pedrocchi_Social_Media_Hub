@@ -19,6 +19,9 @@ import {
 } from '../src/domain/schemas/entities.ts'
 import { createCreatorDiscoveryService } from './creatorDiscovery.ts'
 import { createCreatorIntelCapabilitiesPort } from './creatorIntelCapabilities.ts'
+import { createPlatformAuthService } from './platformAuth.ts'
+import { createSyncJobService } from './sync/jobRunner.ts'
+import { serverEnv } from './env.ts'
 import { ApiError, ok, sendError } from './http.ts'
 import { isAllowedLocalOrigin } from './localOrigin.ts'
 import { getMigrationStatus, migrateBackupToSqlite, migrationLogLine } from './migration.ts'
@@ -48,12 +51,17 @@ export async function buildServer() {
   const repos = createPrismaRepositories(prisma)
   const creatorIntel = createCreatorIntelCapabilitiesPort(prisma)
   const discovery = createCreatorDiscoveryService(prisma)
+  const platformAuth = createPlatformAuthService(prisma)
+  const syncJobs = createSyncJobService(prisma)
 
   app.addHook('onRequest', async (request, reply) => {
     const intelPath =
       request.url.startsWith('/api/creator-intel') ||
       request.url.startsWith('/api/creator-discovery') ||
-      /\/api\/creators\/[^/]+\/accounts/.test(request.url)
+      request.url.startsWith('/api/platform-authorizations') ||
+      request.url.startsWith('/api/creator-sync') ||
+      /\/api\/creators\/[^/]+\/accounts/.test(request.url) ||
+      /\/api\/creators\/[^/]+\/contents/.test(request.url)
     if (!intelPath) return
     const origin = request.headers.origin
     if (!isAllowedLocalOrigin(typeof origin === 'string' ? origin : undefined)) {
@@ -137,6 +145,127 @@ export async function buildServer() {
     const { id } = request.params as { id: string }
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
     return ok(await discovery.listCreatorAccounts({ creatorId: id, brandId: query.brandId }))
+  })
+
+  app.post('/api/platform-authorizations/:provider/start', async (request) => {
+    const { provider } = request.params as { provider: string }
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        redirectUri: z.string().min(1).optional(),
+      })
+      .parse(request.body)
+    return ok(await platformAuth.start({ provider, ...body }))
+  })
+
+  app.get('/api/platform-authorizations/callback', async (request, reply) => {
+    const query = z
+      .object({
+        code: z.string().optional(),
+        state: z.string().optional(),
+        error: z.string().optional(),
+      })
+      .parse(request.query)
+    try {
+      const result = await platformAuth.callback(query)
+      const redirect = new URL(serverEnv.oauthSuccessRedirect)
+      redirect.searchParams.set('oauth', 'connected')
+      redirect.searchParams.set('connectionId', result.connectionId)
+      return reply.redirect(redirect.toString())
+    } catch {
+      const redirect = new URL(serverEnv.oauthSuccessRedirect)
+      redirect.searchParams.set('oauth', 'error')
+      return reply.redirect(redirect.toString())
+    }
+  })
+
+  app.get('/api/platform-authorizations', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await platformAuth.list(query.brandId))
+  })
+
+  app.get('/api/platform-authorizations/:id/resources', async (request) => {
+    const { id } = request.params as { id: string }
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await platformAuth.listResources({ connectionId: id, brandId: query.brandId }))
+  })
+
+  app.post('/api/platform-authorizations/:id/bind', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        creatorId: z.string().min(1),
+        platform: z.enum(['youtube', 'instagram', 'facebook', 'tiktok']),
+        platformUserId: z.string().min(1),
+      })
+      .parse(request.body)
+    return ok(await platformAuth.bindResource({ connectionId: id, ...body }))
+  })
+
+  app.post('/api/platform-authorizations/:id/revoke', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ brandId: z.string().min(1) }).parse(request.body)
+    return ok(await platformAuth.revoke({ connectionId: id, brandId: body.brandId }))
+  })
+
+  app.post('/api/creator-sync/jobs', async (request) => {
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        platformAccountId: z.string().min(1),
+        jobType: z.string().min(1).optional(),
+      })
+      .parse(request.body)
+    return ok(await syncJobs.enqueue(body))
+  })
+
+  app.get('/api/creator-sync/jobs', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await syncJobs.list(query.brandId))
+  })
+
+  app.get('/api/creators/:id/contents', async (request) => {
+    const { id } = request.params as { id: string }
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    const brand = await prisma.brand.findUnique({ where: { id: query.brandId } })
+    if (!brand) throw new ApiError(404, 'NOT_FOUND', 'Brand not found')
+    const creator = await prisma.creator.findUnique({ where: { id } })
+    if (!creator || creator.brandId !== brand.id) {
+      throw new ApiError(404, 'NOT_FOUND', 'Creator not found')
+    }
+    const contents = await prisma.creatorContent.findMany({
+      where: { creatorId: creator.id, brandId: brand.id, deletedAt: null },
+      orderBy: { publishedAt: 'desc' },
+    })
+    const snapshots = await prisma.creatorContentMetricSnapshot.findMany({
+      where: { contentId: { in: contents.map((item) => item.id) } },
+      orderBy: { capturedAt: 'desc' },
+    })
+    const latest = new Map<string, (typeof snapshots)[number]>()
+    for (const snapshot of snapshots) {
+      if (!latest.has(snapshot.contentId)) latest.set(snapshot.contentId, snapshot)
+    }
+    return ok(
+      contents.map((content) => {
+        const metrics = latest.get(content.id)
+        return {
+          id: content.id,
+          creatorId: content.creatorId,
+          platformAccountId: content.platformAccountId,
+          platform: content.platform,
+          platformContentId: content.platformContentId,
+          title: content.title,
+          permalink: content.permalink,
+          publishedAt: content.publishedAt?.toISOString() ?? null,
+          views: metrics?.views?.toString() ?? null,
+          likes: metrics?.likes?.toString() ?? null,
+          comments: metrics?.comments?.toString() ?? null,
+          reach: metrics?.reach?.toString() ?? null,
+          impressions: metrics?.impressions?.toString() ?? null,
+        }
+      }),
+    )
   })
 
   app.post('/api/creators/:id/accounts', async (request) => {
