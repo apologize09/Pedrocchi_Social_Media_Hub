@@ -296,16 +296,17 @@ export function ContentPlannerPage() {
       for (const platform of payload.platforms) {
         const targets = payload.targetsByPlatform[platform] ?? []
         const primary = syncPrimaryTarget(targets)
+        const fields = payload.fieldsByPlatform[platform]
         const shared = {
           contentGroupId: payload.contentGroupId,
           title: payload.title,
           contentType: payload.contentType,
-          status: payload.status,
-          scheduledAt: payload.scheduledAt,
-          publishedAt: payload.publishedAt,
+          status: fields?.status ?? 'draft',
+          scheduledAt: fields?.scheduledAt,
+          publishedAt: fields?.publishedAt,
           caption: payload.caption,
           hashtags: payload.hashtags,
-          postUrl: payload.postUrl,
+          postUrl: fields?.postUrl?.trim() || undefined,
           notes: payload.notes,
           creatorId: payload.creatorId,
           campaignId: payload.campaignId,
