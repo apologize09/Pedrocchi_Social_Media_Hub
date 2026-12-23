@@ -209,10 +209,14 @@ test.describe('Phase 6 critical paths', () => {
       .filter({ hasText: /内容数|Content units/i })
     const viewsCard = page.locator('article').filter({ hasText: /观看合计|Total views/i })
     const reachCard = page.locator('article').filter({ hasText: /触达合计|Total reach/i })
+    const impressionsCard = page
+      .locator('article')
+      .filter({ hasText: /曝光合计|Total impressions/i })
 
     await expect(contentCard.locator('p').nth(1)).toHaveText(/[1-9][\d,]*/)
     await expect(viewsCard.locator('p').nth(1)).toHaveText(/[1-9][\d,]*/)
     await expect(reachCard.locator('p').nth(1)).toHaveText(/[1-9][\d,]*/)
+    await expect(impressionsCard.locator('p').nth(1)).toHaveText(/[1-9][\d,]*/)
   })
 
   test('opens a report preview and triggers PDF print', async ({ page }) => {

@@ -57,6 +57,7 @@ describe('composeReport', () => {
     const byPost = indexSnapshotsByPost([
       snap('1', 'views', 100),
       snap('1', 'reach', 50),
+      snap('1', 'impressions', 200),
       snap('2', 'views', 80),
     ])
     const range = resolveDateRange('last7', undefined, undefined, new Date('2026-11-11T00:00:00.000Z'))
@@ -97,5 +98,13 @@ describe('composeReport', () => {
     expect(report.insights.length).toBeGreaterThan(0)
     expect(report.filtersSummary).toBe('platform=all')
     expect(report.brandName).toBe('Pedrocchi')
+
+    const kpi = report.sections.find((section) => section.id === 'kpi')
+    expect(kpi?.table?.rows).toEqual(
+      expect.arrayContaining([['Impressions', 200]]),
+    )
+    const platform = report.sections.find((section) => section.id === 'platform')
+    expect(platform?.table?.headers).toContain('Impressions')
+    expect(platform?.table?.rows.some((row) => row.includes(200))).toBe(true)
   })
 })
