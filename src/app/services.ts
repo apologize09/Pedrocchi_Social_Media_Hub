@@ -1,8 +1,52 @@
 import type { AppRepositories } from '@/application/ports'
+import { createHttpRepositories } from '@/infrastructure/repositories/createHttpRepositories'
 import { createLocalRepositories } from '@/infrastructure/repositories/createLocalRepositories'
 import { getDatabase } from '@/infrastructure/database/db'
 
+export type DataBackend = 'dexie' | 'api'
+
 let localRepositoriesSingleton: AppRepositories | null = null
+let dataBackend: DataBackend = 'dexie'
+let initPromise: Promise<void> | null = null
+
+async function apiHealthy(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/health')
+    if (!response.ok) return false
+    const payload = (await response.json()) as { ok?: boolean }
+    return payload.ok === true
+  } catch {
+    return false
+  }
+}
+
+/** Choose Dexie or HTTP repositories once per page load. Tests stay on Dexie. */
+export async function initRepositories(): Promise<void> {
+  if (localRepositoriesSingleton) return
+  if (initPromise) return initPromise
+
+  initPromise = (async () => {
+    const forceDexie =
+      import.meta.env.MODE === 'test' || import.meta.env.VITE_DATA_BACKEND === 'dexie'
+    if (!forceDexie && (await apiHealthy())) {
+      localRepositoriesSingleton = createHttpRepositories()
+      dataBackend = 'api'
+      return
+    }
+    localRepositoriesSingleton = createLocalRepositories(getDatabase())
+    dataBackend = 'dexie'
+  })()
+
+  try {
+    await initPromise
+  } finally {
+    initPromise = null
+  }
+}
+
+export function getDataBackend(): DataBackend {
+  return dataBackend
+}
 
 /**
  * Composition root for local V1 services.
@@ -11,13 +55,21 @@ let localRepositoriesSingleton: AppRepositories | null = null
 export function getLocalRepositories(): AppRepositories {
   if (!localRepositoriesSingleton) {
     localRepositoriesSingleton = createLocalRepositories(getDatabase())
+    dataBackend = 'dexie'
   }
   return localRepositoriesSingleton
+}
+
+/** Keep the original IndexedDB adapters when SQLite migration cannot finish. */
+export function activateDexieRepositories(): void {
+  localRepositoriesSingleton = createLocalRepositories(getDatabase())
+  dataBackend = 'dexie'
 }
 
 /** Test helper: drop cached adapters after IndexedDB reset. */
 export function resetLocalRepositories(): void {
   localRepositoriesSingleton = null
+  dataBackend = 'dexie'
 }
 
 /** @deprecated Prefer getLocalRepositories() for freshness after resets. */

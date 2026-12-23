@@ -3,7 +3,8 @@
 A local-first social media content planning and analytics workspace for **YouTube, Instagram, Facebook, and TikTok**.
 
 > Product planning baseline: V1.0  
-> Initial operating mode: login-free, single workspace, browser-local persistence  
+> Initial operating mode: login-free, single workspace, local persistence  
+> Current storage: SQLite via a local Fastify API, with Dexie/IndexedDB kept as fallback  
 > Future direction: multi-brand, team collaboration, role-based access, official platform integrations
 
 ## 1. What this product does
@@ -21,7 +22,7 @@ V1 is an operations and reporting workspace. It is **not** an auto-publishing pr
 
 ## 2. Product principles
 
-1. **Local-first, API-ready**: V1 stores data in IndexedDB behind repository interfaces.
+1. **Local-first, API-ready**: persistence stays behind repository interfaces. The current local cut stores data in SQLite when the API is available, and falls back to IndexedDB otherwise.
 2. **Metric integrity**: Views, Reach, and Impressions remain distinct.
 3. **No false data**: missing values are `null`, not zero; demo data is visibly marked.
 4. **Human confirmation**: imports, destructive actions, and AI-generated recommendations require review.
@@ -59,7 +60,7 @@ V1 is an operations and reporting workspace. It is **not** an auto-publishing pr
 | Table | TanStack Table |
 | Charts | Recharts |
 | State | Zustand |
-| Local database | Dexie + IndexedDB |
+| Local database | SQLite + Prisma; Dexie + IndexedDB fallback |
 | Validation | Zod |
 | Forms | React Hook Form |
 | CSV | Papa Parse |
@@ -72,27 +73,33 @@ Use current stable compatible releases and commit the lockfile. Do not use float
 
 ## 5. Quick start
 
-V1 local-first workspace (Phases 0–6) runs entirely in the browser with IndexedDB. No login or backend is required.
+The local workspace still needs no login. `npm run dev` starts the Fastify API and the Vite app together.
 
 ```bash
+cp .env.example .env
 npm install
+npx prisma generate
+npm run db:migrate
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/`. The first local workspace is seeded with labeled `[demo]` sample data so Overview and Analytics can be previewed immediately. Clearing that data does not recreate it on reload; use **Settings → Load demo data** to seed again. Data stays in this browser profile — export JSON backups from **Settings** regularly.
+Open `http://127.0.0.1:5173/`. The API listens on `http://127.0.0.1:8787` and stores data in gitignored `data/pedrocchi.db`. If the API is unavailable, the browser falls back to IndexedDB. The first local workspace is seeded with labeled `[demo]` sample data so Overview and Analytics can be previewed immediately. Clearing that data does not recreate it on reload; use **Settings → Load demo data** to seed again. Export JSON backups from **Settings** regularly. IndexedDB is not deleted when data is copied into SQLite.
+
+Set `VITE_DATA_BACKEND=dexie` to keep the browser on IndexedDB even when the API is running. Use `npm run dev:web` for the frontend only.
 
 ### Quality / release commands
 
 ```bash
 npm run lint
 npm run typecheck
-npm run test
+npm run test              # unit tests, then SQLite/API integration tests
+npm run test:server       # SQLite/API integration tests only
 npm run build
-npm run test:e2e          # Playwright Chromium desktop (builds + preview)
+npm run test:e2e          # Playwright Chromium desktop (API + builds + preview)
 npm run test:e2e:tablet   # Playwright tablet viewport
 ```
 
-E2E covers boot/navigation, post persistence, import confirm, filtered CSV export, delete/undo, overview KPI totals, report PDF print, and JSON backup restore.
+E2E covers boot/navigation, post persistence, import confirm, filtered CSV export, delete/undo, overview KPI totals, report PDF print, and JSON backup restore. The E2E API uses gitignored `data/e2e.db`.
 
 
 First-time Playwright browsers:
@@ -108,18 +115,24 @@ npm run format
 npm run format:check
 ```
 
-### Deployment notes (static hosting)
+### Deployment notes (local SQLite)
 
-1. `npm run build` produces `dist/`.
-2. Serve `dist/` as a static site (any CDN / nginx / object storage with SPA fallback to `index.html`).
-3. Persistence is **device-local IndexedDB** — not shared across users or machines. Pair with Settings → JSON backup/restore for migration.
-4. Do not embed API secrets in the frontend bundle. V1 has no remote API keys.
+1. `npm run build` produces `dist/` and typechecks the API.
+2. Run `npm run db:migrate`, start `tsx server/index.ts`, and serve the frontend with `/api` proxied to port `8787`.
+3. Persistence is the local SQLite file, with IndexedDB fallback. Pair with Settings → JSON backup/restore.
+4. Do not embed API secrets in the frontend bundle. This cut has no remote API keys and must not be exposed as a public unauthenticated service.
+5. See [`docs/architecture/SQLITE_DEPLOYMENT.md`](docs/architecture/SQLITE_DEPLOYMENT.md).
 
 ## 6. Documentation map
 
 ### V1.0 baseline
 - [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) — product scope, user flows, requirements, acceptance criteria.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architecture, layers, adapters, future backend.
+- [`docs/architecture/DATABASE_ARCHITECTURE.md`](docs/architecture/DATABASE_ARCHITECTURE.md) — SQLite architecture.
+- [`docs/architecture/DATABASE_ERD.md`](docs/architecture/DATABASE_ERD.md) — SQLite ERD.
+- [`docs/architecture/DATABASE_MIGRATION.md`](docs/architecture/DATABASE_MIGRATION.md) — Dexie/JSON to SQLite migration.
+- [`docs/architecture/API_DESIGN.md`](docs/architecture/API_DESIGN.md) — local REST API.
+- [`docs/architecture/SQLITE_DEPLOYMENT.md`](docs/architecture/SQLITE_DEPLOYMENT.md) — local SQLite runbook.
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — entities, relationships, metric semantics, data rules.
 - [`docs/UX_DESIGN_SYSTEM.md`](docs/UX_DESIGN_SYSTEM.md) — visual language, layout, interaction, accessibility.
 - [`docs/IMPORT_EXPORT.md`](docs/IMPORT_EXPORT.md) — import/export workflows and safety rules.
@@ -185,8 +198,8 @@ Until confirmed, use neutral defaults and label them as provisional. See [`docs/
 ## 9. Release definition
 
 V1 is ready only when:
-- Core content workflows work without a backend.
-- Data persists after refresh and browser restart.
+- Core content workflows work against the local API, with IndexedDB fallback if the API is down.
+- Data persists after refresh and process restart.
 - Backup and restore have been tested.
 - Import errors are visible and recoverable.
 - Metric calculations pass unit tests.

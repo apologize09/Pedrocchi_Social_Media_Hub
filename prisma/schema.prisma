@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id           String   @id
+  name         String
+  timezone     String
+  weekStartDay Int
+  createdAt    DateTime
+  updatedAt    DateTime
+
+  brands         Brand[]
+  contentGroups  ContentGroup[]
+  posts          Post[]
+  metricSnapshots MetricSnapshot[]
+  creators       Creator[]
+  campaigns      Campaign[]
+  assets         Asset[]
+  tags           Tag[]
+  migrationRuns  MigrationRun[]
+
+  @@index([updatedAt])
+  @@map("workspaces")
+}
+
+model Brand {
+  id          String   @id
+  workspaceId String
+  name        String
+  createdAt   DateTime
+  updatedAt   DateTime
+
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contentGroups   ContentGroup[]
+  posts           Post[]
+  metricSnapshots MetricSnapshot[]
+  creators        Creator[]
+  campaigns       Campaign[]
+  assets          Asset[]
+  tags            Tag[]
+
+  @@index([workspaceId])
+  @@index([updatedAt])
+  @@map("brands")
+}
+
+model ContentGroup {
+  id          String   @id
+  workspaceId String
+  brandId     String
+  createdAt   DateTime
+  updatedAt   DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  posts     Post[]
+
+  @@index([workspaceId, brandId])
+  @@map("content_groups")
+}
+
+model Post {
+  id                String    @id
+  workspaceId       String
+  brandId           String
+  contentGroupId    String?
+  title             String
+  platform          String
+  contentType       String
+  campaignId        String?
+  creatorId         String?
+  status            String
+  scheduledAt       DateTime?
+  publishedAt       DateTime?
+  caption           String?
+  hashtags          Json
+  assetIds          Json
+  assetLinks        Json
+  postUrl           String?
+  targetMetricKey   String?
+  targetMetricValue Float?
+  targetMetrics     Json?
+  notes             String?
+  createdAt         DateTime
+  updatedAt         DateTime
+  deletedAt         DateTime?
+
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand           Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  contentGroup    ContentGroup?    @relation(fields: [contentGroupId], references: [id], onDelete: SetNull)
+  campaign        Campaign?        @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  creator         Creator?         @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  metricSnapshots MetricSnapshot[]
+
+  @@index([workspaceId, brandId, deletedAt])
+  @@index([brandId, platform, status])
+  @@index([contentGroupId])
+  @@index([scheduledAt])
+  @@index([publishedAt])
+  @@index([creatorId])
+  @@index([campaignId])
+  @@index([updatedAt])
+  @@map("posts")
+}
+
+model MetricSnapshot {
+  id          String    @id
+  workspaceId String
+  brandId     String
+  postId      String
+  platform    String
+  metricKey   String
+  metricValue Float
+  capturedAt  DateTime
+  periodStart DateTime?
+  periodEnd   DateTime?
+  source      String
+  sourceLabel String?
+  createdAt   DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, metricKey, capturedAt])
+  @@index([brandId, capturedAt])
+  @@index([platform, metricKey])
+  @@map("metric_snapshots")
+}
+
+model Creator {
+  id              String    @id
+  workspaceId     String
+  brandId         String
+  name            String
+  email           String?
+  avatarUrl       String?
+  roleLabel       String?
+  platformHandles Json?
+  notes           String?
+  createdAt       DateTime
+  updatedAt       DateTime
+  deletedAt       DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  posts     Post[]
+
+  @@index([brandId, deletedAt])
+  @@index([updatedAt])
+  @@map("creators")
+}
+
+model Campaign {
+  id          String    @id
+  workspaceId String
+  brandId     String
+  name        String
+  objective   String?
+  startDate   DateTime?
+  endDate     DateTime?
+  status      String
+  createdAt   DateTime
+  updatedAt   DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  posts     Post[]
+
+  @@index([brandId, status])
+  @@index([updatedAt])
+  @@map("campaigns")
+}
+
+model Asset {
+  id          String   @id
+  workspaceId String
+  brandId     String
+  name        String
+  type        String
+  mimeType    String?
+  sizeBytes   Float?
+  url         String?
+  storageKey  String?
+  source      String
+  createdAt   DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@index([brandId, type])
+  @@map("assets")
+}
+
+model Tag {
+  id          String  @id
+  workspaceId String
+  brandId     String
+  name        String
+  color       String?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, name])
+  @@index([brandId])
+  @@map("tags")
+}
+
+model MigrationRun {
+  id              String    @id
+  workspaceId     String?
+  sourceChecksum  String
+  status          String
+  countsJson      Json?
+  errorMessage    String?
+  startedAt       DateTime
+  finishedAt      DateTime?
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceChecksum])
+  @@index([status, startedAt])
+  @@map("migration_runs")
+}

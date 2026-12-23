@@ -1,0 +1,250 @@
+import type {
+  AppRepositories,
+  PaginatedResult,
+  PostListQuery,
+} from '@/application/ports'
+import type {
+  Asset,
+  Brand,
+  Campaign,
+  Creator,
+  MetricSnapshot,
+  Post,
+  Tag,
+  Workspace,
+} from '@/domain/entities'
+import type { BackupRecords } from '@/domain/schemas/entities'
+
+interface ApiSuccess<T> {
+  ok: true
+  data: T
+}
+
+interface ApiFailure {
+  ok: false
+  error: { code: string; message: string }
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  })
+  const payload = (await response.json()) as ApiSuccess<T> | ApiFailure
+  if (!response.ok || !payload.ok) {
+    const message = payload.ok ? response.statusText : payload.error.message
+    throw new Error(message)
+  }
+  return payload.data
+}
+
+function queryString(params: Record<string, string | number | boolean | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue
+    search.set(key, String(value))
+  }
+  const encoded = search.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
+export function createHttpRepositories(): AppRepositories {
+  return {
+    workspaces: {
+      getPrimary: () => api<Workspace | null>('/api/workspaces/primary'),
+      getById: (id) => api<Workspace>(`/api/workspaces/${id}`).catch(() => null),
+      upsert: (workspace) =>
+        api<Workspace>(`/api/workspaces/${workspace.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(workspace),
+        }),
+      clear: async () => {
+        throw new Error('Clearing workspaces is not exposed over HTTP')
+      },
+    },
+    brands: {
+      listByWorkspace: (workspaceId) =>
+        api<Brand[]>(`/api/brands${queryString({ workspaceId })}`),
+      getById: (id) => api<Brand>(`/api/brands/${id}`).catch(() => null),
+      upsert: (brand) =>
+        api<Brand>(`/api/brands/${brand.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(brand),
+        }),
+      clear: async () => {
+        throw new Error('Clearing brands is not exposed over HTTP')
+      },
+    },
+    posts: {
+      list: (query: PostListQuery) =>
+        api<PaginatedResult<Post>>(
+          `/api/posts${queryString({
+            workspaceId: query.workspaceId,
+            brandId: query.brandId,
+            includeDeleted: query.includeDeleted,
+            page: query.page,
+            pageSize: query.pageSize,
+            status: query.status,
+            platform: query.platform,
+            search: query.search,
+          })}`,
+        ),
+      getById: async (id) => {
+        try {
+          return await api<Post>(`/api/posts/${id}`)
+        } catch {
+          return null
+        }
+      },
+      create: (input) =>
+        api<Post>('/api/posts', { method: 'POST', body: JSON.stringify(input) }),
+      update: (id, input) =>
+        api<Post>(`/api/posts/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+      softDelete: async (ids) => {
+        await api('/api/posts/soft-delete', { method: 'POST', body: JSON.stringify({ ids }) })
+      },
+      restore: async (ids) => {
+        await api('/api/posts/restore', { method: 'POST', body: JSON.stringify({ ids }) })
+      },
+      duplicate: (id) => api<Post>(`/api/posts/${id}/duplicate`, { method: 'POST' }),
+      bulkUpdate: async (ids, patch) => {
+        const serialized = Object.fromEntries(
+          Object.entries(patch).map(([key, value]) => [key, value === undefined ? null : value]),
+        )
+        await api('/api/posts/bulk-update', {
+          method: 'POST',
+          body: JSON.stringify({ ids, patch: serialized }),
+        })
+      },
+    },
+    metricSnapshots: {
+      listByPost: (postId) => api<MetricSnapshot[]>(`/api/metrics${queryString({ postId })}`),
+      listByBrand: (brandId) => api<MetricSnapshot[]>(`/api/metrics${queryString({ brandId })}`),
+      create: (input) =>
+        api<MetricSnapshot>('/api/metrics', { method: 'POST', body: JSON.stringify(input) }),
+      clear: async () => {
+        throw new Error('Clearing metrics is not exposed over HTTP')
+      },
+    },
+    creators: {
+      listByBrand: (brandId, options) =>
+        api<Creator[]>(
+          `/api/creators${queryString({
+            brandId,
+            includeDeleted: options?.includeDeleted,
+          })}`,
+        ),
+      getById: async (id) => {
+        try {
+          return await api<Creator>(`/api/creators/${id}`)
+        } catch {
+          return null
+        }
+      },
+      upsert: (creator) =>
+        api<Creator>(`/api/creators/${creator.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(creator),
+        }),
+      softDelete: async (id) => {
+        await api(`/api/creators/${id}/soft-delete`, { method: 'POST' })
+      },
+      clear: async () => {
+        throw new Error('Clearing creators is not exposed over HTTP')
+      },
+    },
+    campaigns: {
+      listByBrand: (brandId) => api<Campaign[]>(`/api/campaigns${queryString({ brandId })}`),
+      getById: async (id) => {
+        try {
+          return await api<Campaign>(`/api/campaigns/${id}`)
+        } catch {
+          return null
+        }
+      },
+      upsert: (campaign) =>
+        api<Campaign>(`/api/campaigns/${campaign.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(campaign),
+        }),
+      clear: async () => {
+        throw new Error('Clearing campaigns is not exposed over HTTP')
+      },
+    },
+    assets: {
+      listByBrand: (brandId) => api<Asset[]>(`/api/assets${queryString({ brandId })}`),
+      getById: async (id) => {
+        try {
+          return await api<Asset>(`/api/assets/${id}`)
+        } catch {
+          return null
+        }
+      },
+      upsert: (asset) =>
+        api<Asset>(`/api/assets/${asset.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(asset),
+        }),
+      clear: async () => {
+        throw new Error('Clearing assets is not exposed over HTTP')
+      },
+    },
+    tags: {
+      listByBrand: (brandId) => api<Tag[]>(`/api/tags${queryString({ brandId })}`),
+      getById: async (id) => {
+        try {
+          return await api<Tag>(`/api/tags/${id}`)
+        } catch {
+          return null
+        }
+      },
+      upsert: (tag) =>
+        api<Tag>(`/api/tags/${tag.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(tag),
+        }),
+      clear: async () => {
+        throw new Error('Clearing tags is not exposed over HTTP')
+      },
+    },
+    backup: {
+      exportBackup: () => api<BackupRecords>('/api/backup'),
+      restoreBackup: async (backup) => {
+        await api('/api/backup/restore', {
+          method: 'POST',
+          body: JSON.stringify(backup),
+        })
+      },
+      previewBackup: (backup) => ({
+        brands: backup.brands.length,
+        posts: backup.posts.length,
+        metricSnapshots: backup.metricSnapshots.length,
+        creators: backup.creators.length,
+        campaigns: backup.campaigns.length,
+        assets: backup.assets.length,
+        tags: backup.tags.length,
+      }),
+    },
+  }
+}
+
+export async function fetchMigrationStatus() {
+  return api<{
+    migrated: boolean
+    sqliteCounts: { workspaces: number; posts: number }
+  }>('/api/migration/status')
+}
+
+export async function importBackupToSqlite(backup: unknown) {
+  return api<{
+    idempotent: boolean
+    runId: string
+    counts: { posts: number }
+  }>('/api/migration/import', {
+    method: 'POST',
+    body: JSON.stringify(backup),
+  })
+}

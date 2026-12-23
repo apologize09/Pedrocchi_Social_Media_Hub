@@ -32,3 +32,14 @@ coverage
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# SQLite databases and local backups
+/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/backups/
+.env
+.env.*
+!.env.example
