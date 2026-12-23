@@ -141,6 +141,12 @@ describe('Creators page edit/delete', () => {
       if (url.includes('/accounts')) {
         return jsonOk([])
       }
+      if (url.startsWith('/api/platform-authorizations')) {
+        return jsonOk([])
+      }
+      if (url.includes('/contents')) {
+        return jsonOk([])
+      }
       throw new Error(`Unexpected fetch ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)

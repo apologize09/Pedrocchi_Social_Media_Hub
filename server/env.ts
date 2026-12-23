@@ -35,14 +35,52 @@ export const serverEnv = {
     const value = process.env.YOUTUBE_API_KEY?.trim()
     return value ? value : undefined
   },
+  get googleOauthClientId() {
+    return process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() || undefined
+  },
+  get googleOauthClientSecret() {
+    return process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() || undefined
+  },
+  get metaOauthClientId() {
+    return process.env.META_OAUTH_CLIENT_ID?.trim() || undefined
+  },
+  get metaOauthClientSecret() {
+    return process.env.META_OAUTH_CLIENT_SECRET?.trim() || undefined
+  },
+  get tiktokOauthClientId() {
+    return process.env.TIKTOK_OAUTH_CLIENT_ID?.trim() || undefined
+  },
+  get tiktokOauthClientSecret() {
+    return process.env.TIKTOK_OAUTH_CLIENT_SECRET?.trim() || undefined
+  },
   get googleOauthConfigured() {
-    return Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID?.trim())
+    return Boolean(this.googleOauthClientId && this.googleOauthClientSecret)
   },
   get metaOauthConfigured() {
-    return Boolean(process.env.META_OAUTH_CLIENT_ID?.trim())
+    return Boolean(this.metaOauthClientId && this.metaOauthClientSecret)
   },
   get tiktokOauthConfigured() {
-    return Boolean(process.env.TIKTOK_OAUTH_CLIENT_ID?.trim())
+    return Boolean(this.tiktokOauthClientId && this.tiktokOauthClientSecret)
+  },
+  get tokenEncryptionKey() {
+    return process.env.TOKEN_ENCRYPTION_KEY?.trim() || undefined
+  },
+  get tokenEncryptionKeyId() {
+    return process.env.TOKEN_ENCRYPTION_KEY_ID?.trim() || undefined
+  },
+  get tokenEncryptionKeyPrevious() {
+    return process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS?.trim() || undefined
+  },
+  get tokenEncryptionKeyPreviousId() {
+    return process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS_ID?.trim() || undefined
+  },
+  get oauthRedirectUri() {
+    const configured = process.env.OAUTH_REDIRECT_URI?.trim()
+    if (configured) return configured
+    return `http://127.0.0.1:${this.port}/api/platform-authorizations/callback`
+  },
+  get oauthSuccessRedirect() {
+    return process.env.OAUTH_SUCCESS_REDIRECT?.trim() || 'http://127.0.0.1:5173/creators'
   },
   dataDir: path.join(rootDir, 'data'),
   backupDir: path.join(rootDir, 'backups'),

@@ -18,6 +18,14 @@ const INTEL_TABLES = [
 
 type IntelTable = (typeof INTEL_TABLES)[number]
 
+const SNAPSHOT_REDACT_KEYS = new Set([
+  'accessTokenCipher',
+  'refreshTokenCipher',
+  'resourceCredentialsCipher',
+  'pkceVerifierCipher',
+  'oauthStateHash',
+])
+
 function serializeValue(value: unknown): unknown {
   if (typeof value === 'bigint') return value.toString()
   if (value instanceof Date) return value.toISOString()
@@ -95,7 +103,18 @@ export async function snapshotCreatorIntelRecords(
     const rows = await (
       db[table] as unknown as { findMany: () => Promise<unknown[]> }
     ).findMany()
-    records[table] = rows.map((row) => serializeValue(row))
+    records[table] = rows.map((row) => {
+      const serialized = serializeValue(row)
+      if (table !== 'platformConnection' || !serialized || typeof serialized !== 'object') {
+        return serialized
+      }
+      return Object.fromEntries(
+        Object.entries(serialized as Record<string, unknown>).map(([key, value]) => [
+          key,
+          SNAPSHOT_REDACT_KEYS.has(key) ? null : value,
+        ]),
+      )
+    })
   }
   return { records }
 }

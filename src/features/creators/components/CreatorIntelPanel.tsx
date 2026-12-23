@@ -6,15 +6,25 @@ import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/typ
 import type { Creator } from '@/domain/entities'
 import {
   acceptCreatorDiscoveryCandidate,
+  bindAuthorizationResource,
   bindCreatorPlatformAccount,
+  enqueueCreatorSyncJob,
   fetchCreatorIntelCapabilities,
   importCreatorDiscoveryUrl,
+  listAuthorizationResources,
+  listCreatorContents,
   listCreatorDiscoveryCandidates,
   listCreatorPlatformAccounts,
+  listPlatformAuthorizations,
   rejectCreatorDiscoveryCandidate,
+  revokePlatformAuthorization,
   searchCreatorDiscovery,
+  startPlatformAuthorization,
   type CreatorIntelAccount,
   type CreatorIntelCandidate,
+  type CreatorIntelConnection,
+  type CreatorIntelContent,
+  type CreatorIntelResource,
 } from '@/infrastructure/repositories/createHttpRepositories'
 import { useLocale } from '@/i18n/useLocale'
 
@@ -38,6 +48,10 @@ export function CreatorIntelPanel({
   const [capabilities, setCapabilities] = useState<CreatorIntelCapabilitiesResponse | null>(null)
   const [candidates, setCandidates] = useState<CreatorIntelCandidate[]>([])
   const [accounts, setAccounts] = useState<CreatorIntelAccount[]>([])
+  const [connections, setConnections] = useState<CreatorIntelConnection[]>([])
+  const [resources, setResources] = useState<CreatorIntelResource[]>([])
+  const [contents, setContents] = useState<CreatorIntelContent[]>([])
+  const [activeConnectionId, setActiveConnectionId] = useState('')
   const [url, setUrl] = useState('')
   const [query, setQuery] = useState('')
   const [bindUrl, setBindUrl] = useState('')
@@ -53,12 +67,14 @@ export function CreatorIntelPanel({
   const creatorIds = creators.map((item) => item.id).join(',')
 
   const refreshIntel = useCallback(async () => {
-    const [nextCapabilities, listed] = await Promise.all([
+    const [nextCapabilities, listed, nextConnections] = await Promise.all([
       fetchCreatorIntelCapabilities(brandId),
       listCreatorDiscoveryCandidates({ brandId, pageSize: 50 }),
+      listPlatformAuthorizations(brandId),
     ])
     setCapabilities(nextCapabilities)
     setCandidates(listed.items)
+    setConnections(nextConnections)
 
     const accountsByCreator: Record<string, number> = {}
     const ids = creatorIds ? creatorIds.split(',') : []
@@ -69,7 +85,12 @@ export function CreatorIntelPanel({
         if (creatorId === selectedCreatorId) setAccounts(rows)
       }),
     )
-    if (!selectedCreatorId) setAccounts([])
+    if (!selectedCreatorId) {
+      setAccounts([])
+      setContents([])
+    } else {
+      setContents(await listCreatorContents({ creatorId: selectedCreatorId, brandId }))
+    }
     onCountsChange?.({ candidateCount: listed.total, accountsByCreator })
   }, [brandId, creatorIds, onCountsChange, selectedCreatorId])
 
@@ -128,6 +149,108 @@ export function CreatorIntelPanel({
                     ? t.creators.searchEnabled
                     : t.creators.searchDisabled}
                 </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.authTitle}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t.creators.authHint}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(['google', 'meta', 'tiktok'] as const).map((provider) => {
+            const configured = Boolean(capabilities?.oauthConfigured[provider])
+            return (
+              <Button
+                key={provider}
+                variant="outline"
+                disabled={busy || !configured}
+                onClick={() =>
+                  void run(async () => {
+                    const started = await startPlatformAuthorization({ provider, brandId })
+                    window.location.assign(started.authorizationUrl)
+                  }, t.creators.authFailed)
+                }
+              >
+                {configured ? t.creators.authConnect[provider] : t.creators.authUnavailable[provider]}
+              </Button>
+            )
+          })}
+        </div>
+        <ul className="mt-3 space-y-2">
+          {connections.length === 0 ? (
+            <li className="text-sm text-muted-foreground">{t.creators.emptyConnections}</li>
+          ) : (
+            connections.map((connection) => (
+              <li key={connection.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-medium">{connection.provider}</span>
+                <span className="text-muted-foreground">{connection.status}</span>
+                {connection.status === 'active' ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          setActiveConnectionId(connection.id)
+                          setResources(
+                            await listAuthorizationResources({ connectionId: connection.id, brandId }),
+                          )
+                        }, t.creators.authFailed)
+                      }
+                    >
+                      {t.creators.listResources}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          await revokePlatformAuthorization({ connectionId: connection.id, brandId })
+                          setResources([])
+                          setMessage(t.creators.authRevoked)
+                        }, t.creators.revokeFailed)
+                      }
+                    >
+                      {t.creators.revoke}
+                    </Button>
+                  </>
+                ) : null}
+              </li>
+            ))
+          )}
+        </ul>
+        {resources.length > 0 && selectedCreator ? (
+          <ul className="mt-3 space-y-2">
+            {resources.map((resource) => (
+              <li
+                key={`${resource.platform}:${resource.platformUserId}`}
+                className="flex flex-wrap items-center gap-2 text-sm"
+              >
+                <span>
+                  {resource.displayName ?? resource.handle ?? resource.platformUserId} · {resource.platform}
+                </span>
+                <Button
+                  size="sm"
+                  disabled={busy || !activeConnectionId}
+                  onClick={() =>
+                    void run(async () => {
+                      await bindAuthorizationResource({
+                        connectionId: activeConnectionId,
+                        brandId,
+                        creatorId: selectedCreator.id,
+                        platform: resource.platform,
+                        platformUserId: resource.platformUserId,
+                      })
+                      setMessage(t.creators.resourceBound)
+                    }, t.creators.bindFailed)
+                  }
+                >
+                  {t.creators.bindResource}
+                </Button>
               </li>
             ))}
           </ul>
@@ -335,6 +458,25 @@ export function CreatorIntelPanel({
                     <span className="ml-2 text-muted-foreground">
                       {account.displayName ?? account.handle ?? account.platformUserId}
                     </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="ml-2"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const job = await enqueueCreatorSyncJob({
+                            brandId,
+                            platformAccountId: account.id,
+                          })
+                          setMessage(
+                            job.status === 'blocked' ? t.creators.syncBlocked : t.creators.syncQueued,
+                          )
+                        }, t.creators.syncFailed)
+                      }
+                    >
+                      {t.creators.syncNow}
+                    </Button>
                   </li>
                 ))
               )}
@@ -347,7 +489,21 @@ export function CreatorIntelPanel({
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.creators.contentLibrary}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{t.creators.contentLibraryEmpty}</p>
+        {contents.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">{t.creators.contentLibraryEmpty}</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {contents.map((content) => (
+              <li key={content.id} className="rounded border border-border/70 px-3 py-2 text-sm">
+                <div className="font-medium">{content.title ?? content.permalink ?? content.id}</div>
+                <div className="text-xs text-muted-foreground">
+                  {t.creators.columns.platform}: {content.platform} · {t.analytics.rank.views}:{' '}
+                  {content.views ?? '—'} · {t.analytics.rank.engagements}: {content.likes ?? '—'}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {message && <p className="text-sm text-success">{message}</p>}

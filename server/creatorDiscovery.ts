@@ -78,6 +78,7 @@ function toAccount(row: {
   resourceType: string
   status: string
   discoverySource: string
+  connectionId?: string | null
   createdAt: Date
   updatedAt: Date
 }) {
@@ -94,6 +95,7 @@ function toAccount(row: {
     resourceType: row.resourceType,
     status: row.status,
     discoverySource: row.discoverySource,
+    connectionId: row.connectionId ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

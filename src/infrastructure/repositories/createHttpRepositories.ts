@@ -272,8 +272,47 @@ export interface CreatorIntelAccount {
   resourceType: string
   status: string
   discoverySource: string
+  connectionId: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface CreatorIntelConnection {
+  id: string
+  provider: string
+  status: string
+  externalSubjectId: string | null
+  expiresAt: string | null
+}
+
+export interface CreatorIntelResource {
+  platform: string
+  platformUserId: string
+  handle: string | null
+  displayName: string | null
+  profileUrl: string | null
+  parentPlatformUserId: string | null
+}
+
+export interface CreatorIntelContent {
+  id: string
+  platform: string
+  title: string | null
+  permalink: string | null
+  publishedAt: string | null
+  views: string | null
+  likes: string | null
+  comments: string | null
+  reach: string | null
+  impressions: string | null
+}
+
+export interface CreatorIntelSyncJob {
+  id: string
+  platformAccountId: string | null
+  status: string
+  errorCode: string | null
+  errorMessage: string | null
 }
 
 export interface CreatorIntelSearchResult {
@@ -361,6 +400,64 @@ export async function bindCreatorPlatformAccount(input: {
     method: 'POST',
     body: JSON.stringify({ brandId: input.brandId, url: input.url }),
   })
+}
+
+export async function startPlatformAuthorization(input: { provider: string; brandId: string }) {
+  return api<{ connectionId: string; authorizationUrl: string }>(
+    `/api/platform-authorizations/${input.provider}/start`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ brandId: input.brandId }),
+    },
+  )
+}
+
+export async function listPlatformAuthorizations(brandId: string) {
+  return api<CreatorIntelConnection[]>(`/api/platform-authorizations${queryString({ brandId })}`)
+}
+
+export async function listAuthorizationResources(input: { connectionId: string; brandId: string }) {
+  return api<CreatorIntelResource[]>(
+    `/api/platform-authorizations/${input.connectionId}/resources${queryString({ brandId: input.brandId })}`,
+  )
+}
+
+export async function bindAuthorizationResource(input: {
+  connectionId: string
+  brandId: string
+  creatorId: string
+  platform: string
+  platformUserId: string
+}) {
+  return api<{ id: string }>(`/api/platform-authorizations/${input.connectionId}/bind`, {
+    method: 'POST',
+    body: JSON.stringify({
+      brandId: input.brandId,
+      creatorId: input.creatorId,
+      platform: input.platform,
+      platformUserId: input.platformUserId,
+    }),
+  })
+}
+
+export async function revokePlatformAuthorization(input: { connectionId: string; brandId: string }) {
+  return api<CreatorIntelConnection>(`/api/platform-authorizations/${input.connectionId}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ brandId: input.brandId }),
+  })
+}
+
+export async function enqueueCreatorSyncJob(input: { brandId: string; platformAccountId: string }) {
+  return api<CreatorIntelSyncJob>('/api/creator-sync/jobs', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function listCreatorContents(input: { creatorId: string; brandId: string }) {
+  return api<CreatorIntelContent[]>(
+    `/api/creators/${input.creatorId}/contents${queryString({ brandId: input.brandId })}`,
+  )
 }
 
 export async function fetchMigrationStatus() {
