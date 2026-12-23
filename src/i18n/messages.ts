@@ -534,6 +534,18 @@ export const messages = {
       authTitle: '平台授权',
       authHint:
         '授权只保存在本地服务器。未配置客户端时不能开始授权，也不会伪造采集结果。',
+      authNeedCreator: '点击「查看账号」后，这里显示该创作者各平台账号的授权状态。',
+      viewingAuth: '正在查看 {name} 的平台授权状态',
+      authAccountEmpty: '该创作者还没有平台账号，先绑定主页 URL 或授权资源。',
+      authExpiresAt: '到期 {time}',
+      authStatus: {
+        authorized: '已授权',
+        expired: '已失效',
+        revoked: '已撤销',
+        unauthorized: '未授权',
+        pending: '授权未完成',
+      },
+      authProvider: { google: 'Google', meta: 'Meta', tiktok: 'TikTok' },
       authOpenSettings: '到设置页填写平台授权配置',
       authConnect: { google: '连接 Google', meta: '连接 Meta', tiktok: '连接 TikTok' },
       authUnavailable: {
@@ -557,6 +569,9 @@ export const messages = {
       syncFailedStatus: '同步失败，请查看同步历史中的错误。',
       syncStillQueued: '同步仍在进行，请稍后在同步历史查看结果。',
       syncBlocked: '未授权，同步任务已阻止',
+      syncErrorUnauthorized: '需要有效的平台授权才能采集。',
+      syncErrorExpired: '授权已失效，请重新连接。',
+      syncErrorRevoked: '授权已撤销。',
       syncFailed: '同步请求失败',
       syncHistory: '同步历史',
       syncHistoryHint:
@@ -1369,6 +1384,20 @@ export const messages = {
       authTitle: 'Platform authorization',
       authHint:
         'Authorization stays on the local server. Unconfigured clients cannot start OAuth or fake collection.',
+      authNeedCreator:
+        'Choose View accounts to show authorization status for that creator’s platform accounts.',
+      viewingAuth: 'Viewing authorization status for {name}',
+      authAccountEmpty:
+        'This creator has no platform accounts yet. Bind a profile URL or an authorized resource first.',
+      authExpiresAt: 'Expires {time}',
+      authStatus: {
+        authorized: 'Authorized',
+        expired: 'Expired',
+        revoked: 'Revoked',
+        unauthorized: 'Unauthorized',
+        pending: 'Authorization incomplete',
+      },
+      authProvider: { google: 'Google', meta: 'Meta', tiktok: 'TikTok' },
       authOpenSettings: 'Open Settings to enter platform authorization credentials',
       authConnect: {
         google: 'Connect Google',
@@ -1396,6 +1425,9 @@ export const messages = {
       syncFailedStatus: 'Sync failed. Check the error in sync history.',
       syncStillQueued: 'Sync is still running. Check sync history shortly.',
       syncBlocked: 'Sync blocked without authorization',
+      syncErrorUnauthorized: 'An active platform authorization is required to collect.',
+      syncErrorExpired: 'Authorization has expired. Reconnect to continue.',
+      syncErrorRevoked: 'Authorization was revoked.',
       syncFailed: 'Sync request failed',
       syncHistory: 'Sync history',
       syncHistoryHint:

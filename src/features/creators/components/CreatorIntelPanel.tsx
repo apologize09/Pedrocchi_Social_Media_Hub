@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom'
 
 import { isCreatorIntelAvailable } from '@/app/services'
 import { Button } from '@/components/ui/button'
+import {
+  resolveConnectionAuthStatus,
+  resolveCreatorAccountAuthStatus,
+  type CreatorAccountAuthStatus,
+} from '@/domain/creatorIntel/accountAuthStatus'
 import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/types'
 import {
   CreatorIntelUrlError,
@@ -66,7 +71,7 @@ export function CreatorIntelPanel({
   onSelectCreator,
   onCountsChange,
 }: CreatorIntelPanelProps) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const intelAvailable = isCreatorIntelAvailable()
   const [capabilities, setCapabilities] =
     useState<CreatorIntelCapabilitiesResponse | null>(null)
@@ -193,6 +198,38 @@ export function CreatorIntelPanel({
     return t.creators.jobStatus[status as keyof typeof t.creators.jobStatus] ?? status
   }
 
+  function authStatusLabel(status: CreatorAccountAuthStatus) {
+    return t.creators.authStatus[status]
+  }
+
+  function authStatusClass(status: CreatorAccountAuthStatus) {
+    if (status === 'authorized') return 'text-success'
+    if (status === 'expired' || status === 'revoked') return 'text-danger'
+    return 'text-muted-foreground'
+  }
+
+  function connectionForAccount(account: CreatorIntelAccount) {
+    if (!account.connectionId) return null
+    return connections.find((item) => item.id === account.connectionId) ?? null
+  }
+
+  function formatAuthExpiry(expiresAt: string | null) {
+    if (!expiresAt) return null
+    const date = new Date(expiresAt)
+    if (Number.isNaN(date.getTime())) return null
+    return t.creators.authExpiresAt.replace(
+      '{time}',
+      date.toLocaleString(locale === 'zh' ? 'zh-CN' : 'en'),
+    )
+  }
+
+  function providerLabel(provider: string) {
+    return (
+      t.creators.authProvider[provider as keyof typeof t.creators.authProvider] ??
+      provider
+    )
+  }
+
   function latestJobForAccount(accountId: string) {
     return jobs.find((job) => job.platformAccountId === accountId) ?? null
   }
@@ -211,12 +248,23 @@ export function CreatorIntelPanel({
     return latest
   }
 
+  function localizeJobError(message: string | null) {
+    if (!message) return null
+    if (message === 'Authorized collection requires an active connection') {
+      return t.creators.syncErrorUnauthorized
+    }
+    if (message === 'Authorization expired') return t.creators.syncErrorExpired
+    if (message === 'Authorization was revoked') return t.creators.syncErrorRevoked
+    return message
+  }
+
   function syncResultMessage(job: CreatorIntelSyncJob) {
     if (job.status === 'blocked') return t.creators.syncBlocked
     if (job.status === 'succeeded') return t.creators.syncSucceeded
     if (job.status === 'failed') {
-      return job.errorMessage
-        ? `${t.creators.syncFailedStatus} ${job.errorMessage}`
+      const detail = localizeJobError(job.errorMessage)
+      return detail
+        ? `${t.creators.syncFailedStatus} ${detail}`
         : t.creators.syncFailedStatus
     }
     if (ACTIVE_SYNC_STATUSES.has(job.status)) return t.creators.syncStillQueued
@@ -382,6 +430,7 @@ export function CreatorIntelPanel({
                 accounts.map((account) => {
                   const latestJob = latestJobForAccount(account.id)
                   const syncing = pendingKey === `sync:${account.id}`
+                  const authStatus = resolveCreatorAccountAuthStatus(account, connections)
                   return (
                     <li
                       key={account.id}
@@ -398,10 +447,10 @@ export function CreatorIntelPanel({
                             account.handle ??
                             account.platformUserId}
                         </span>
-                        <span className="text-xs text-muted-foreground">
-                          {account.status === 'linked'
-                            ? t.creators.accountLinked
-                            : t.creators.accountUnlinked}
+                        <span
+                          className={`text-xs font-medium ${authStatusClass(authStatus)}`}
+                        >
+                          {authStatusLabel(authStatus)}
                         </span>
                         <Button
                           size="sm"
@@ -434,7 +483,9 @@ export function CreatorIntelPanel({
                       ) : latestJob ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {t.creators.syncHistory}: {jobStatusLabel(latestJob.status)}
-                          {latestJob.errorMessage ? ` · ${latestJob.errorMessage}` : ''}
+                          {localizeJobError(latestJob.errorMessage)
+                            ? ` · ${localizeJobError(latestJob.errorMessage)}`
+                            : ''}
                         </p>
                       ) : null}
                     </li>
@@ -448,9 +499,69 @@ export function CreatorIntelPanel({
         )}
       </section>
 
-      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+      <section
+        id="creator-platform-auth"
+        className="scroll-mt-4 rounded-[var(--radius)] border border-border bg-surface p-4"
+      >
         <h3 className="text-sm font-semibold text-foreground">{t.creators.authTitle}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t.creators.authHint}</p>
+        {selectedCreator ? (
+          <div className="mt-3">
+            <p className="text-sm text-success" role="status">
+              {t.creators.viewingAuth.replace('{name}', selectedCreator.name)}
+            </p>
+            {accounts.length === 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t.creators.authAccountEmpty}
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {accounts.map((account) => {
+                  const connection = connectionForAccount(account)
+                  const authStatus = resolveCreatorAccountAuthStatus(account, connections)
+                  const expiry = formatAuthExpiry(connection?.expiresAt ?? null)
+                  return (
+                    <li
+                      key={`auth-${account.id}`}
+                      className="rounded border border-border/70 px-3 py-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">
+                          {t.enums.platforms[
+                            account.platform as keyof typeof t.enums.platforms
+                          ] ?? account.platform}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {account.displayName ??
+                            account.handle ??
+                            account.platformUserId}
+                        </span>
+                        <span
+                          className={`text-xs font-medium ${authStatusClass(authStatus)}`}
+                        >
+                          {authStatusLabel(authStatus)}
+                        </span>
+                        {connection ? (
+                          <span className="text-xs text-muted-foreground">
+                            {providerLabel(connection.provider)}
+                          </span>
+                        ) : null}
+                      </div>
+                      {expiry &&
+                      (authStatus === 'authorized' || authStatus === 'expired') ? (
+                        <p className="mt-1 text-xs text-muted-foreground">{expiry}</p>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t.creators.authNeedCreator}
+          </p>
+        )}
         <p className="mt-1 text-xs text-muted-foreground">
           <Link className="text-brand underline-offset-2 hover:underline" to="/settings">
             {t.creators.authOpenSettings}
@@ -494,69 +605,80 @@ export function CreatorIntelPanel({
               {t.creators.emptyConnections}
             </li>
           ) : (
-            connections.map((connection) => (
-              <li
-                key={connection.id}
-                className="flex flex-wrap items-center gap-2 text-sm"
-              >
-                <span className="font-medium">{connection.provider}</span>
-                <span className="text-muted-foreground">{connection.status}</span>
-                {connection.status === 'active' ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          async () => {
-                            setActiveConnectionId(connection.id)
-                            setResources(
-                              await listAuthorizationResources({
+            connections.map((connection) => {
+              const authStatus = resolveConnectionAuthStatus(connection)
+              const expiry = formatAuthExpiry(connection.expiresAt)
+              return (
+                <li
+                  key={connection.id}
+                  className="flex flex-wrap items-center gap-2 text-sm"
+                >
+                  <span className="font-medium">
+                    {providerLabel(connection.provider)}
+                  </span>
+                  <span className={`text-xs font-medium ${authStatusClass(authStatus)}`}>
+                    {authStatusLabel(authStatus)}
+                  </span>
+                  {expiry && (authStatus === 'authorized' || authStatus === 'expired') ? (
+                    <span className="text-xs text-muted-foreground">{expiry}</span>
+                  ) : null}
+                  {connection.status === 'active' ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            async () => {
+                              setActiveConnectionId(connection.id)
+                              setResources(
+                                await listAuthorizationResources({
+                                  connectionId: connection.id,
+                                  brandId,
+                                }),
+                              )
+                              setMessage(t.creators.resourcesListed)
+                            },
+                            t.creators.authFailed,
+                            t.creators.listingResources,
+                            `resources:${connection.id}`,
+                          )
+                        }
+                      >
+                        {pendingKey === `resources:${connection.id}`
+                          ? t.creators.listingResources
+                          : t.creators.listResources}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            async () => {
+                              await revokePlatformAuthorization({
                                 connectionId: connection.id,
                                 brandId,
-                              }),
-                            )
-                            setMessage(t.creators.resourcesListed)
-                          },
-                          t.creators.authFailed,
-                          t.creators.listingResources,
-                          `resources:${connection.id}`,
-                        )
-                      }
-                    >
-                      {pendingKey === `resources:${connection.id}`
-                        ? t.creators.listingResources
-                        : t.creators.listResources}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          async () => {
-                            await revokePlatformAuthorization({
-                              connectionId: connection.id,
-                              brandId,
-                            })
-                            setResources([])
-                            setMessage(t.creators.authRevoked)
-                          },
-                          t.creators.revokeFailed,
-                          t.creators.revoking,
-                          `revoke:${connection.id}`,
-                        )
-                      }
-                    >
-                      {pendingKey === `revoke:${connection.id}`
-                        ? t.creators.revoking
-                        : t.creators.revoke}
-                    </Button>
-                  </>
-                ) : null}
-              </li>
-            ))
+                              })
+                              setResources([])
+                              setMessage(t.creators.authRevoked)
+                            },
+                            t.creators.revokeFailed,
+                            t.creators.revoking,
+                            `revoke:${connection.id}`,
+                          )
+                        }
+                      >
+                        {pendingKey === `revoke:${connection.id}`
+                          ? t.creators.revoking
+                          : t.creators.revoke}
+                      </Button>
+                    </>
+                  ) : null}
+                </li>
+              )
+            })
           )}
         </ul>
         {resources.length > 0 && selectedCreator ? (
@@ -899,8 +1021,10 @@ export function CreatorIntelPanel({
                     </Button>
                   ) : null}
                 </div>
-                {job.errorMessage ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{job.errorMessage}</p>
+                {localizeJobError(job.errorMessage) ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {localizeJobError(job.errorMessage)}
+                  </p>
                 ) : null}
                 {selectedJobId === job.id ? (
                   <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
