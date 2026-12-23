@@ -19,6 +19,7 @@ import {
 } from '../src/domain/schemas/entities.ts'
 import { createCreatorDiscoveryService } from './creatorDiscovery.ts'
 import { createCreatorIntelAnalyticsService } from './creatorIntelAnalytics.ts'
+import { createCreatorIntelInsightsService } from './creatorIntelInsights.ts'
 import { createCreatorIntelCapabilitiesPort } from './creatorIntelCapabilities.ts'
 import { createPlatformAuthService } from './platformAuth.ts'
 import { createSyncJobService } from './sync/jobRunner.ts'
@@ -55,6 +56,7 @@ export async function buildServer() {
   const platformAuth = createPlatformAuthService(prisma)
   const syncJobs = createSyncJobService(prisma)
   const intelAnalytics = createCreatorIntelAnalyticsService(prisma)
+  const intelInsights = createCreatorIntelInsightsService(prisma)
 
   app.addHook('onRequest', async (request, reply) => {
     const intelPath =
@@ -227,6 +229,11 @@ export async function buildServer() {
   app.get('/api/creator-sync/jobs', async (request) => {
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
     return ok(await syncJobs.list(query.brandId))
+  })
+
+  app.get('/api/creator-intel/insights', async (request) => {
+    const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
+    return ok(await intelInsights.getInsights(query.brandId))
   })
 
   app.get('/api/creator-intel/analytics', async (request) => {
