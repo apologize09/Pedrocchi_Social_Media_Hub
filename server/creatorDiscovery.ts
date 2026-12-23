@@ -1,0 +1,353 @@
+import type { Prisma, PrismaClient } from '@prisma/client'
+
+import { createId } from '../src/domain/ids.ts'
+import {
+  candidateDedupeKey,
+  CreatorIntelUrlError,
+  parseCreatorIntelUrl,
+  resourceTypeForPlatform,
+} from '../src/domain/creatorIntel/urlSafety.ts'
+import type { IntelPlatform } from '../src/domain/creatorIntel/types.ts'
+import { ApiError } from './http.ts'
+import { getCreatorPlatformProvider } from './providers/index.ts'
+
+function toCandidate(row: {
+  id: string
+  workspaceId: string
+  brandId: string
+  platform: string
+  platformUserId: string | null
+  dedupeKey: string
+  handle: string | null
+  displayName: string | null
+  profileUrl: string | null
+  source: string
+  query: string | null
+  status: string
+  matchedCreatorId: string | null
+  createdAt: Date
+  updatedAt: Date
+  decidedAt: Date | null
+}) {
+  return {
+    id: row.id,
+    workspaceId: row.workspaceId,
+    brandId: row.brandId,
+    platform: row.platform,
+    platformUserId: row.platformUserId,
+    dedupeKey: row.dedupeKey,
+    handle: row.handle,
+    displayName: row.displayName,
+    profileUrl: row.profileUrl,
+    source: row.source,
+    query: row.query,
+    status: row.status,
+    matchedCreatorId: row.matchedCreatorId,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+  }
+}
+
+function toAccount(row: {
+  id: string
+  workspaceId: string
+  brandId: string
+  creatorId: string
+  platform: string
+  platformUserId: string
+  handle: string | null
+  displayName: string | null
+  profileUrl: string | null
+  resourceType: string
+  status: string
+  discoverySource: string
+  createdAt: Date
+  updatedAt: Date
+}) {
+  return {
+    id: row.id,
+    workspaceId: row.workspaceId,
+    brandId: row.brandId,
+    creatorId: row.creatorId,
+    platform: row.platform,
+    platformUserId: row.platformUserId,
+    handle: row.handle,
+    displayName: row.displayName,
+    profileUrl: row.profileUrl,
+    resourceType: row.resourceType,
+    status: row.status,
+    discoverySource: row.discoverySource,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+async function requireBrand(prisma: PrismaClient, brandId: string) {
+  const brand = await prisma.brand.findUnique({ where: { id: brandId } })
+  if (!brand) throw new ApiError(404, 'NOT_FOUND', 'Brand not found')
+  return brand
+}
+
+export function createCreatorDiscoveryService(prisma: PrismaClient) {
+  return {
+    async importUrl(input: { brandId: string; url: string; platform?: IntelPlatform }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      let parsed
+      try {
+        parsed = parseCreatorIntelUrl(input.url, input.platform)
+      } catch (error) {
+        throw new ApiError(
+          400,
+          'INVALID_URL',
+          error instanceof CreatorIntelUrlError || error instanceof Error
+            ? error.message
+            : 'URL is invalid',
+        )
+      }
+
+      const imported = await getCreatorPlatformProvider(parsed.platform).importFromUrl(input.url, {
+        workspaceId: brand.workspaceId,
+        brandId: brand.id,
+      })
+      if (!imported.ok || !imported.data) {
+        throw new ApiError(
+          400,
+          imported.errorCode ?? 'INVALID_URL',
+          imported.unavailableReason ?? 'URL is invalid',
+        )
+      }
+
+      const dedupeKey = candidateDedupeKey(parsed)
+      const existing = await prisma.creatorDiscoveryCandidate.findUnique({
+        where: {
+          workspaceId_brandId_platform_dedupeKey: {
+            workspaceId: brand.workspaceId,
+            brandId: brand.id,
+            platform: parsed.platform,
+            dedupeKey,
+          },
+        },
+      })
+      if (existing) return toCandidate(existing)
+
+      const now = new Date()
+      try {
+        const created = await prisma.creatorDiscoveryCandidate.create({
+          data: {
+            id: createId(),
+            workspaceId: brand.workspaceId,
+            brandId: brand.id,
+            platform: parsed.platform,
+            platformUserId: parsed.platformUserId ?? null,
+            dedupeKey,
+            handle: parsed.handle ?? null,
+            displayName: parsed.handle ?? parsed.platformUserId ?? null,
+            profileUrl: parsed.profileUrl,
+            source: 'manual_url',
+            query: input.url,
+            status: 'pending',
+            rawCandidateJson: parsed as unknown as Prisma.InputJsonValue,
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+        return toCandidate(created)
+      } catch (error) {
+        const raced = await prisma.creatorDiscoveryCandidate.findUnique({
+          where: {
+            workspaceId_brandId_platform_dedupeKey: {
+              workspaceId: brand.workspaceId,
+              brandId: brand.id,
+              platform: parsed.platform,
+              dedupeKey,
+            },
+          },
+        })
+        if (raced) return toCandidate(raced)
+        throw error
+      }
+    },
+
+    async listCandidates(input: {
+      brandId: string
+      status?: string
+      page?: number
+      pageSize?: number
+    }) {
+      const page = Math.max(1, input.page ?? 1)
+      const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 20))
+      const brand = await requireBrand(prisma, input.brandId)
+      const where = {
+        workspaceId: brand.workspaceId,
+        brandId: brand.id,
+        ...(input.status ? { status: input.status } : {}),
+      }
+      const [total, rows] = await Promise.all([
+        prisma.creatorDiscoveryCandidate.count({ where }),
+        prisma.creatorDiscoveryCandidate.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ])
+      return { items: rows.map(toCandidate), total, page, pageSize }
+    },
+
+    async acceptCandidate(input: { id: string; brandId: string; creatorId: string }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const candidate = await prisma.creatorDiscoveryCandidate.findUnique({ where: { id: input.id } })
+      if (!candidate || candidate.brandId !== brand.id) {
+        throw new ApiError(404, 'NOT_FOUND', 'Candidate not found')
+      }
+      if (candidate.status === 'rejected') {
+        throw new ApiError(409, 'CONFLICT', 'Rejected candidates cannot be accepted')
+      }
+      if (!candidate.platformUserId) {
+        throw new ApiError(400, 'INVALID_URL', 'Candidate is missing a platform account id')
+      }
+
+      const creator = await prisma.creator.findUnique({ where: { id: input.creatorId } })
+      if (!creator || creator.brandId !== brand.id || creator.deletedAt) {
+        throw new ApiError(404, 'NOT_FOUND', 'Creator not found')
+      }
+
+      const account = await upsertBoundAccount({
+        prisma,
+        brand,
+        creatorId: creator.id,
+        platform: candidate.platform as IntelPlatform,
+        platformUserId: candidate.platformUserId,
+        handle: candidate.handle,
+        displayName: candidate.displayName,
+        profileUrl: candidate.profileUrl,
+        discoverySource: candidate.source,
+      })
+
+      const now = new Date()
+      const updated = await prisma.creatorDiscoveryCandidate.update({
+        where: { id: candidate.id },
+        data: {
+          status: 'accepted',
+          matchedCreatorId: creator.id,
+          decidedAt: now,
+          updatedAt: now,
+        },
+      })
+
+      return { candidate: toCandidate(updated), account: toAccount(account) }
+    },
+
+    async rejectCandidate(input: { id: string; brandId: string }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const candidate = await prisma.creatorDiscoveryCandidate.findUnique({ where: { id: input.id } })
+      if (!candidate || candidate.brandId !== brand.id) {
+        throw new ApiError(404, 'NOT_FOUND', 'Candidate not found')
+      }
+      const now = new Date()
+      const updated = await prisma.creatorDiscoveryCandidate.update({
+        where: { id: candidate.id },
+        data: { status: 'rejected', decidedAt: now, updatedAt: now },
+      })
+      return toCandidate(updated)
+    },
+
+    async listCreatorAccounts(input: { creatorId: string; brandId: string }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const creator = await prisma.creator.findUnique({ where: { id: input.creatorId } })
+      if (!creator || creator.brandId !== brand.id) {
+        throw new ApiError(404, 'NOT_FOUND', 'Creator not found')
+      }
+      const rows = await prisma.creatorPlatformAccount.findMany({
+        where: { creatorId: creator.id, brandId: brand.id, workspaceId: brand.workspaceId },
+        orderBy: { createdAt: 'desc' },
+      })
+      return rows.map(toAccount)
+    },
+
+    async bindAccount(input: { creatorId: string; brandId: string; url: string }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const creator = await prisma.creator.findUnique({ where: { id: input.creatorId } })
+      if (!creator || creator.brandId !== brand.id || creator.deletedAt) {
+        throw new ApiError(404, 'NOT_FOUND', 'Creator not found')
+      }
+
+      let parsed
+      try {
+        parsed = parseCreatorIntelUrl(input.url)
+      } catch (error) {
+        throw new ApiError(
+          400,
+          'INVALID_URL',
+          error instanceof Error ? error.message : 'URL is invalid',
+        )
+      }
+      if (!parsed.platformUserId) {
+        throw new ApiError(400, 'INVALID_URL', 'URL is missing a platform account id')
+      }
+
+      const account = await upsertBoundAccount({
+        prisma,
+        brand,
+        creatorId: creator.id,
+        platform: parsed.platform,
+        platformUserId: parsed.platformUserId,
+        handle: parsed.handle ?? null,
+        displayName: parsed.handle ?? parsed.platformUserId,
+        profileUrl: parsed.profileUrl,
+        discoverySource: 'manual_url',
+      })
+      return toAccount(account)
+    },
+  }
+}
+
+async function upsertBoundAccount(input: {
+  prisma: PrismaClient
+  brand: { id: string; workspaceId: string }
+  creatorId: string
+  platform: IntelPlatform
+  platformUserId: string
+  handle: string | null
+  displayName: string | null
+  profileUrl: string | null
+  discoverySource: string
+}) {
+  const existing = await input.prisma.creatorPlatformAccount.findUnique({
+    where: {
+      workspaceId_brandId_platform_platformUserId: {
+        workspaceId: input.brand.workspaceId,
+        brandId: input.brand.id,
+        platform: input.platform,
+        platformUserId: input.platformUserId,
+      },
+    },
+  })
+  if (existing) {
+    if (existing.creatorId !== input.creatorId) {
+      throw new ApiError(409, 'CONFLICT', 'Platform account is already bound to another creator')
+    }
+    return existing
+  }
+
+  const now = new Date()
+  return input.prisma.creatorPlatformAccount.create({
+    data: {
+      id: createId(),
+      workspaceId: input.brand.workspaceId,
+      brandId: input.brand.id,
+      creatorId: input.creatorId,
+      platform: input.platform,
+      platformUserId: input.platformUserId,
+      handle: input.handle,
+      displayName: input.displayName,
+      profileUrl: input.profileUrl,
+      resourceType: resourceTypeForPlatform(input.platform),
+      status: 'unlinked',
+      discoverySource: input.discoverySource,
+      createdAt: now,
+      updatedAt: now,
+    },
+  })
+}

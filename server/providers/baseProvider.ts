@@ -10,6 +10,7 @@ import type {
   ProviderCapabilities,
   ProviderResult,
 } from '../../src/domain/creatorIntel/provider.ts'
+import { parseCreatorIntelUrl } from '../../src/domain/creatorIntel/urlSafety.ts'
 import { serverEnv } from '../env.ts'
 
 export abstract class BaseCreatorPlatformProvider implements CreatorPlatformProvider {
@@ -21,8 +22,17 @@ export abstract class BaseCreatorPlatformProvider implements CreatorPlatformProv
     })
   }
 
-  parseUrl(): ProviderResult<{ kind: 'account' | 'content'; idOrHandle: string }> {
-    return unavailableResult('URL parsing lands in a later Phase 1 step.')
+  parseUrl(url: string): ProviderResult<{ kind: 'account' | 'content'; idOrHandle: string }> {
+    try {
+      const parsed = parseCreatorIntelUrl(url, this.platform)
+      return { ok: true, data: { kind: parsed.kind, idOrHandle: parsed.idOrHandle } }
+    } catch (error) {
+      return {
+        ok: false,
+        errorCode: 'INVALID_URL',
+        unavailableReason: error instanceof Error ? error.message : 'URL is invalid',
+      }
+    }
   }
 
   async discoverAccounts(): Promise<ProviderResult<PageResult<DiscoveredAccount>>> {
@@ -37,8 +47,26 @@ export abstract class BaseCreatorPlatformProvider implements CreatorPlatformProv
     return unavailableResult('Public discovery requests are not enabled in this phase.')
   }
 
-  async importFromUrl(): Promise<ProviderResult<DiscoveredAccount>> {
-    return unavailableResult('URL import lands in a later Phase 1 step.')
+  async importFromUrl(url: string): Promise<ProviderResult<DiscoveredAccount>> {
+    try {
+      const parsed = parseCreatorIntelUrl(url, this.platform)
+      return {
+        ok: true,
+        data: {
+          platform: parsed.platform,
+          platformUserId: parsed.platformUserId,
+          handle: parsed.handle,
+          profileUrl: parsed.profileUrl,
+          raw: parsed,
+        },
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        errorCode: 'INVALID_URL',
+        unavailableReason: error instanceof Error ? error.message : 'URL is invalid',
+      }
+    }
   }
 
   async fetchAccountProfile(): Promise<ProviderResult<unknown>> {
