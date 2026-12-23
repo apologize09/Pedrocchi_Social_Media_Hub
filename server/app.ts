@@ -80,6 +80,19 @@ export async function buildServer() {
     return ok(await creatorIntel.getCapabilities(query.brandId))
   })
 
+  app.post('/api/creator-discovery/search', async (request) => {
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        platform: z.enum(['youtube', 'instagram', 'facebook', 'tiktok']),
+        query: z.string().min(1),
+        cursor: z.string().min(1).optional(),
+        pageSize: z.coerce.number().int().positive().max(50).optional(),
+      })
+      .parse(request.body)
+    return ok(await discovery.search(body))
+  })
+
   app.post('/api/creator-discovery/import-url', async (request) => {
     const body = z
       .object({

@@ -6,8 +6,10 @@ import type {
   CreatorPlatformProvider,
   DiscoveredAccount,
   IntelPlatform,
+  PageRequest,
   PageResult,
   ProviderCapabilities,
+  ProviderContext,
   ProviderResult,
 } from '../../src/domain/creatorIntel/provider.ts'
 import { parseCreatorIntelUrl } from '../../src/domain/creatorIntel/urlSafety.ts'
@@ -35,7 +37,14 @@ export abstract class BaseCreatorPlatformProvider implements CreatorPlatformProv
     }
   }
 
-  async discoverAccounts(): Promise<ProviderResult<PageResult<DiscoveredAccount>>> {
+  async discoverAccounts(
+    query: string,
+    page: PageRequest,
+    ctx: ProviderContext,
+  ): Promise<ProviderResult<PageResult<DiscoveredAccount>>> {
+    void query
+    void page
+    void ctx
     const capabilities = this.capabilities()
     if (!capabilities.publicAccountDiscovery) {
       return unavailableResult(
