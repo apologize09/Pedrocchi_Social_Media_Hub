@@ -314,6 +314,19 @@ export async function buildServer() {
 
   app.get('/api/backup', async () => ok(await repos.backup.exportBackup()))
 
+  app.get('/api/backup/intel-snapshot', async () =>
+    ok((await repos.backup.snapshotCreatorIntel?.()) ?? null),
+  )
+
+  app.post('/api/backup/intel-restore', async (request) => {
+    const snapshot = request.body as { records?: Record<string, unknown[]> }
+    if (!snapshot?.records) {
+      throw new ApiError(400, 'INVALID_BACKUP', 'Creator intelligence snapshot is invalid')
+    }
+    await repos.backup.restoreCreatorIntelSnapshot?.({ records: snapshot.records })
+    return ok({ restored: true })
+  })
+
   app.post('/api/backup/restore', async (request) => {
     const body = request.body as {
       confirmed?: boolean
@@ -321,6 +334,13 @@ export async function buildServer() {
       workspace?: unknown
     }
     const payload = body.backup ?? body
+    if (payload && typeof payload === 'object' && 'creatorPlatformAccounts' in payload) {
+      throw new ApiError(
+        400,
+        'INVALID_BACKUP',
+        'JSON backup v2 cannot restore Creator Intelligence tables or tokens',
+      )
+    }
     if (payload && typeof payload === 'object' && 'schemaVersion' in payload) {
       const parsed = (await import('../src/domain/schemas/entities.ts')).parseWorkspaceBackup(payload)
       if (!parsed.success) {

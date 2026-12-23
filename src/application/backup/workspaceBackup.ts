@@ -1,6 +1,7 @@
 import type { AppRepositories } from '@/application/ports'
 import {
   APP_VERSION,
+  CREATOR_INTEL_BACKUP_UNSUPPORTED,
   computeBackupChecksum,
   countBackupRecords,
   countsMatch,
@@ -9,6 +10,7 @@ import {
 import { nowIso } from '@/domain/ids'
 import {
   BACKUP_SCHEMA_VERSION,
+  backupPayloadHasCreatorIntel,
   parseWorkspaceBackup,
   type AnyWorkspaceBackup,
   type BackupCounts,
@@ -79,6 +81,10 @@ export async function validateBackupPayload(input: unknown): Promise<
   | { ok: true; backup: AnyWorkspaceBackup; preview: BackupPreview }
   | { ok: false; error: string }
 > {
+  if (backupPayloadHasCreatorIntel(input)) {
+    return { ok: false, error: CREATOR_INTEL_BACKUP_UNSUPPORTED }
+  }
+
   const parsed = parseWorkspaceBackup(input)
   if (!parsed.success) {
     return {
@@ -132,6 +138,7 @@ export async function restoreWorkspaceBackup(
   const preRestore = await buildWorkspaceBackup(repos)
   const preRestoreJson = `${JSON.stringify(preRestore, null, 2)}\n`
   const previousRecords = recordsOf(preRestore)
+  const intelSnapshot = (await repos.backup.snapshotCreatorIntel?.()) ?? null
 
   try {
     await repos.backup.restoreBackup(recordsOf(validated.backup))
@@ -145,6 +152,9 @@ export async function restoreWorkspaceBackup(
     }
   } catch (error) {
     await repos.backup.restoreBackup(previousRecords)
+    if (intelSnapshot) {
+      await repos.backup.restoreCreatorIntelSnapshot?.(intelSnapshot)
+    }
     throw error instanceof Error ? error : new Error('Restore failed and was rolled back')
   }
 

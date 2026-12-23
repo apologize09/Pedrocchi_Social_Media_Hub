@@ -98,6 +98,10 @@ export interface TagRepository {
   clear(): Promise<void>
 }
 
+export interface CreatorIntelBackupSnapshot {
+  records: Record<string, unknown[]>
+}
+
 export interface BackupRepository {
   exportBackup(): Promise<BackupRecords>
   restoreBackup(backup: BackupRecords): Promise<void>
@@ -110,6 +114,18 @@ export interface BackupRepository {
     assets: number
     tags: number
   }
+  snapshotCreatorIntel?(): Promise<CreatorIntelBackupSnapshot | null>
+  restoreCreatorIntelSnapshot?(snapshot: CreatorIntelBackupSnapshot): Promise<void>
+}
+
+export interface CreatorIntelWritePort {
+  createPlatformAccount(input: {
+    workspaceId: string
+    brandId: string
+    creatorId: string
+    platform: string
+    platformUserId: string
+  }): Promise<never>
 }
 
 export interface CreatorIntelCapabilitiesPort {

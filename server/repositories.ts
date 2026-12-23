@@ -8,7 +8,11 @@ import type {
 } from '../src/application/ports.ts'
 import type { BackupRecords } from '../src/domain/schemas/entities.ts'
 import { createId, nowIso } from '../src/domain/ids.ts'
-import { deleteCreatorIntelRecords } from './intelTables.ts'
+import {
+  deleteCreatorIntelRecords,
+  restoreCreatorIntelRecords,
+  snapshotCreatorIntelRecords,
+} from './intelTables.ts'
 import {
   assetSchema,
   brandSchema,
@@ -511,6 +515,14 @@ export function createPrismaRepositories(prisma: PrismaClient): AppRepositories 
           assets: backup.assets.length,
           tags: backup.tags.length,
         }
+      },
+      async snapshotCreatorIntel() {
+        return snapshotCreatorIntelRecords(prisma)
+      },
+      async restoreCreatorIntelSnapshot(snapshot) {
+        await prisma.$transaction(async (tx) => {
+          await restoreCreatorIntelRecords(tx, snapshot)
+        })
       },
       async restoreBackup(backup) {
         await prisma.$transaction(async (tx) => {

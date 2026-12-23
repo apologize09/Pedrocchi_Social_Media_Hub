@@ -198,6 +198,25 @@ export type BackupRecords = Pick<
   | 'tags'
 >
 
+export const CREATOR_INTEL_BACKUP_KEYS = [
+  'creatorIntel',
+  'platformIntegrations',
+  'platformConnections',
+  'platformAuthorizations',
+  'creatorPlatformAccounts',
+  'creatorDiscoveryCandidates',
+  'creatorContents',
+  'creatorContentMetricSnapshots',
+  'creatorAccountMetricSnapshots',
+  'creatorSyncJobs',
+  'creatorSyncLogs',
+] as const
+
+export function backupPayloadHasCreatorIntel(input: unknown): boolean {
+  if (!input || typeof input !== 'object') return false
+  return CREATOR_INTEL_BACKUP_KEYS.some((key) => key in input)
+}
+
 export function parseWorkspaceBackup(input: unknown) {
   return z.union([workspaceBackupSchema, legacyWorkspaceBackupSchema]).safeParse(input)
 }

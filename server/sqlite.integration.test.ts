@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { bootstrapLocalWorkspace } from '../src/application/workspace/bootstrapLocalWorkspace.ts'
 import { createId, nowIso } from '../src/domain/ids.ts'
-import { buildWorkspaceBackup } from '../src/application/backup/workspaceBackup.ts'
+import { buildWorkspaceBackup, restoreWorkspaceBackup } from '../src/application/backup/workspaceBackup.ts'
 import { buildServer } from './app.ts'
 import { migrateBackupToSqlite } from './migration.ts'
 import { disconnectPrisma, enableSqliteForeignKeys, getPrisma } from './prisma.ts'
@@ -514,5 +514,112 @@ describe('SQLite persistence', () => {
     expect((await repos.creators.listByBrand(boot.brand.id)).map((item) => item.name)).toContain(
       'Restore creator',
     )
+  })
+
+  it('clears intelligence rows on confirmed v2 restore and leaves no orphan accounts', async () => {
+    const prisma = getPrisma()
+    const repos = createPrismaRepositories(prisma)
+    const boot = await bootstrapLocalWorkspace(repos)
+    const now = new Date()
+    await prisma.creator.create({
+      data: {
+        id: 'creator-orphan-guard',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        name: 'Guard creator',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await prisma.creatorPlatformAccount.create({
+      data: {
+        id: 'acct-orphan-guard',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        creatorId: 'creator-orphan-guard',
+        platform: 'youtube',
+        platformUserId: 'UC-guard',
+        resourceType: 'youtube_channel',
+        status: 'unlinked',
+        discoverySource: 'manual_url',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+
+    const backup = await buildWorkspaceBackup(repos)
+    await restoreWorkspaceBackup(repos, backup, true)
+    expect(await prisma.creatorPlatformAccount.count()).toBe(0)
+    const orphans = await prisma.$queryRawUnsafe<Array<{ count: number }>>(
+      `SELECT COUNT(*) as count FROM creator_platform_accounts a
+       LEFT JOIN creators c ON c.id = a.creatorId
+       WHERE c.id IS NULL`,
+    )
+    expect(Number(orphans[0]?.count)).toBe(0)
+    expect((await repos.creators.listByBrand(boot.brand.id)).map((item) => item.name)).toContain(
+      'Guard creator',
+    )
+
+    const exported = await repos.backup.exportBackup()
+    expect(exported.posts).toEqual(expect.any(Array))
+    expect(exported).not.toHaveProperty('creatorPlatformAccounts')
+  })
+
+  it('restores intelligence rows when a confirmed v2 restore fails verification', async () => {
+    const prisma = getPrisma()
+    const repos = createPrismaRepositories(prisma)
+    const boot = await bootstrapLocalWorkspace(repos)
+    await repos.posts.create({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      title: 'Keep post',
+      platform: 'instagram',
+      contentType: 'reel',
+      status: 'draft',
+      hashtags: [],
+      assetIds: [],
+      assetLinks: [],
+    })
+    const now = new Date()
+    await prisma.creator.create({
+      data: {
+        id: 'creator-rollback',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        name: 'Rollback creator',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await prisma.creatorPlatformAccount.create({
+      data: {
+        id: 'acct-rollback',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        creatorId: 'creator-rollback',
+        platform: 'tiktok',
+        platformUserId: 'tt-rollback',
+        resourceType: 'tiktok_user',
+        status: 'unlinked',
+        discoverySource: 'manual_url',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+
+    const backup = await buildWorkspaceBackup(repos)
+    let exportCalls = 0
+    const originalExport = repos.backup.exportBackup.bind(repos.backup)
+    repos.backup.exportBackup = async () => {
+      const records = await originalExport()
+      exportCalls += 1
+      if (exportCalls === 2) return { ...records, posts: [] }
+      return records
+    }
+
+    await expect(restoreWorkspaceBackup(repos, backup, true)).rejects.toThrow(/counts/i)
+    expect(await prisma.post.count()).toBe(1)
+    expect(await prisma.creator.count()).toBe(1)
+    expect(await prisma.creatorPlatformAccount.count()).toBe(1)
   })
 })
