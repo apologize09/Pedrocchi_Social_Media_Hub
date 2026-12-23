@@ -11,6 +11,7 @@ import { buildWorkspaceBackup } from '../src/application/backup/workspaceBackup.
 import { buildServer } from './app.ts'
 import { migrateBackupToSqlite } from './migration.ts'
 import { disconnectPrisma, enableSqliteForeignKeys, getPrisma } from './prisma.ts'
+import { deleteCreatorIntelRecords } from './intelTables.ts'
 import { createPrismaRepositories } from './repositories.ts'
 
 const tempDir = mkdtempSync(path.join(tmpdir(), 'pedrocchi-sqlite-'))
@@ -18,6 +19,7 @@ const dbFile = path.join(tempDir, 'test.db')
 
 async function resetSqlite() {
   const prisma = getPrisma()
+  await deleteCreatorIntelRecords(prisma)
   await prisma.metricSnapshot.deleteMany()
   await prisma.post.deleteMany()
   await prisma.contentGroup.deleteMany()
@@ -62,14 +64,36 @@ describe('SQLite persistence', () => {
         'brands',
         'campaigns',
         'content_groups',
+        'creator_account_metric_snapshots',
+        'creator_content_metric_snapshots',
+        'creator_contents',
+        'creator_discovery_candidates',
+        'creator_platform_accounts',
+        'creator_sync_jobs',
+        'creator_sync_logs',
         'creators',
         'metric_snapshots',
         'migration_runs',
+        'platform_connections',
+        'platform_integrations',
         'posts',
         'tags',
         'workspaces',
       ].sort(),
     )
+
+    const prismaFk = await prisma.$queryRawUnsafe<Array<{ foreign_keys: number }>>('PRAGMA foreign_keys')
+    expect(Number(prismaFk[0]?.foreign_keys)).toBe(1)
+
+    expect(await prisma.creatorPlatformAccount.count()).toBe(0)
+    expect(await prisma.creatorDiscoveryCandidate.count()).toBe(0)
+    expect(await prisma.creatorContent.count()).toBe(0)
+    expect(await prisma.creatorContentMetricSnapshot.count()).toBe(0)
+    expect(await prisma.creatorAccountMetricSnapshot.count()).toBe(0)
+    expect(await prisma.platformIntegration.count()).toBe(0)
+    expect(await prisma.platformConnection.count()).toBe(0)
+    expect(await prisma.creatorSyncJob.count()).toBe(0)
+    expect(await prisma.creatorSyncLog.count()).toBe(0)
   })
 
   it('supports workspace bootstrap and post CRUD', async () => {
@@ -294,5 +318,201 @@ describe('SQLite persistence', () => {
     expect(await prisma.post.count()).toBe(0)
     const failed = await prisma.migrationRun.findFirst()
     expect(failed?.status).toBe('failed')
+  })
+
+  it('keeps existing creator listing and health after the intelligence schema lands', async () => {
+    const app = await buildServer()
+    const boot = await app.inject({ method: 'POST', url: '/api/bootstrap' })
+    const brandId = boot.json().data.brand.id as string
+    const created = await app.inject({
+      method: 'PUT',
+      url: '/api/creators/creator-intel-keep',
+      payload: {
+        id: 'creator-intel-keep',
+        workspaceId: boot.json().data.workspace.id,
+        brandId,
+        name: 'Directory creator',
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      },
+    })
+    expect(created.statusCode).toBe(200)
+    const listed = await app.inject({ method: 'GET', url: `/api/creators?brandId=${brandId}` })
+    expect(listed.statusCode).toBe(200)
+    expect(listed.json().data.map((item: { name: string }) => item.name)).toContain('Directory creator')
+    const health = await app.inject({ method: 'GET', url: '/api/health' })
+    expect(health.json()).toMatchObject({ ok: true, data: { storage: 'sqlite' } })
+    await app.close()
+  })
+
+  it('enforces composite brand isolation and candidate partial uniqueness', async () => {
+    const prisma = getPrisma()
+    const repos = createPrismaRepositories(prisma)
+    const now = nowIso()
+    await repos.workspaces.upsert({
+      id: 'ws-intel',
+      name: 'Intel',
+      timezone: 'UTC',
+      weekStartDay: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await repos.brands.upsert({
+      id: 'brand-intel-a',
+      workspaceId: 'ws-intel',
+      name: 'A',
+      createdAt: now,
+      updatedAt: now,
+    })
+    await repos.brands.upsert({
+      id: 'brand-intel-b',
+      workspaceId: 'ws-intel',
+      name: 'B',
+      createdAt: now,
+      updatedAt: now,
+    })
+    await repos.creators.upsert({
+      id: 'creator-intel-a',
+      workspaceId: 'ws-intel',
+      brandId: 'brand-intel-a',
+      name: 'Creator A',
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    await expect(
+      prisma.creatorPlatformAccount.create({
+        data: {
+          id: 'acct-mismatch',
+          workspaceId: 'ws-intel',
+          brandId: 'brand-intel-b',
+          creatorId: 'creator-intel-a',
+          platform: 'youtube',
+          platformUserId: 'UC123',
+          resourceType: 'youtube_channel',
+          status: 'unlinked',
+          discoverySource: 'manual_url',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      }),
+    ).rejects.toThrow()
+
+    await prisma.creatorPlatformAccount.create({
+      data: {
+        id: 'acct-ok',
+        workspaceId: 'ws-intel',
+        brandId: 'brand-intel-a',
+        creatorId: 'creator-intel-a',
+        platform: 'youtube',
+        platformUserId: 'UC123',
+        resourceType: 'youtube_channel',
+        status: 'unlinked',
+        discoverySource: 'manual_url',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    })
+
+    await prisma.creatorDiscoveryCandidate.create({
+      data: {
+        id: 'cand-1',
+        workspaceId: 'ws-intel',
+        brandId: 'brand-intel-a',
+        platform: 'youtube',
+        platformUserId: 'UC999',
+        dedupeKey: 'uid:UC999',
+        source: 'manual_url',
+        status: 'pending',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    })
+    await expect(
+      prisma.creatorDiscoveryCandidate.create({
+        data: {
+          id: 'cand-2',
+          workspaceId: 'ws-intel',
+          brandId: 'brand-intel-a',
+          platform: 'youtube',
+          platformUserId: 'UC999',
+          dedupeKey: 'url:https://youtube.com/@other',
+          source: 'manual_url',
+          status: 'pending',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      }),
+    ).rejects.toThrow()
+  })
+
+  it('keeps nullable content metrics null and restores v2 backup after intel rows exist', async () => {
+    const prisma = getPrisma()
+    const repos = createPrismaRepositories(prisma)
+    const boot = await bootstrapLocalWorkspace(repos)
+    const now = new Date()
+    await prisma.creator.create({
+      data: {
+        id: 'creator-restore',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        name: 'Restore creator',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await prisma.creatorPlatformAccount.create({
+      data: {
+        id: 'acct-restore',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        creatorId: 'creator-restore',
+        platform: 'tiktok',
+        platformUserId: 'tt-1',
+        resourceType: 'tiktok_user',
+        status: 'unlinked',
+        discoverySource: 'manual_url',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await prisma.creatorContent.create({
+      data: {
+        id: 'content-restore',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        creatorId: 'creator-restore',
+        platformAccountId: 'acct-restore',
+        platform: 'tiktok',
+        platformContentId: 'vid-1',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await prisma.creatorContentMetricSnapshot.create({
+      data: {
+        id: 'snap-restore',
+        workspaceId: boot.workspace.id,
+        brandId: boot.brand.id,
+        contentId: 'content-restore',
+        capturedAt: now,
+        captureBucket: '2026-12-23T03',
+        source: 'public',
+        views: null,
+        likes: 12n,
+        createdAt: now,
+      },
+    })
+    const snapshot = await prisma.creatorContentMetricSnapshot.findUnique({ where: { id: 'snap-restore' } })
+    expect(snapshot?.views).toBeNull()
+    expect(snapshot?.likes).toBe(12n)
+
+    const backup = await buildWorkspaceBackup(repos)
+    await repos.backup.restoreBackup(backup)
+    expect(await prisma.creatorPlatformAccount.count()).toBe(0)
+    expect(await prisma.creatorContentMetricSnapshot.count()).toBe(0)
+    expect((await repos.creators.listByBrand(boot.brand.id)).map((item) => item.name)).toContain(
+      'Restore creator',
+    )
   })
 })

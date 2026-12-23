@@ -8,6 +8,7 @@ import type {
 } from '../src/application/ports.ts'
 import type { BackupRecords } from '../src/domain/schemas/entities.ts'
 import { createId, nowIso } from '../src/domain/ids.ts'
+import { deleteCreatorIntelRecords } from './intelTables.ts'
 import {
   assetSchema,
   brandSchema,
@@ -125,6 +126,7 @@ export function createPrismaRepositories(prisma: PrismaClient): AppRepositories 
         return toWorkspace(row)
       },
       async clear() {
+        await deleteCreatorIntelRecords(prisma)
         await prisma.workspace.deleteMany()
       },
     },
@@ -156,6 +158,7 @@ export function createPrismaRepositories(prisma: PrismaClient): AppRepositories 
         return toBrand(row)
       },
       async clear() {
+        await deleteCreatorIntelRecords(prisma)
         await prisma.brand.deleteMany()
       },
     },
@@ -374,6 +377,7 @@ export function createPrismaRepositories(prisma: PrismaClient): AppRepositories 
         })
       },
       async clear() {
+        await deleteCreatorIntelRecords(prisma)
         await prisma.creator.deleteMany()
       },
     },
@@ -510,6 +514,7 @@ export function createPrismaRepositories(prisma: PrismaClient): AppRepositories 
       },
       async restoreBackup(backup) {
         await prisma.$transaction(async (tx) => {
+          await deleteCreatorIntelRecords(tx)
           await tx.metricSnapshot.deleteMany()
           await tx.post.deleteMany()
           await tx.contentGroup.deleteMany()
