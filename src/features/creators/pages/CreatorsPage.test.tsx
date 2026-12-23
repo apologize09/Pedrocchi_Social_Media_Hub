@@ -1,10 +1,14 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from '@/App'
-import { getLocalRepositories } from '@/app/services'
+import {
+  getLocalRepositories,
+  resetLocalRepositories,
+  setCreatorIntelAvailableForTests,
+} from '@/app/services'
 import { bootstrapLocalWorkspace } from '@/application/workspace/bootstrapLocalWorkspace'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 
@@ -12,6 +16,9 @@ describe('Creators page edit/delete', () => {
   afterEach(() => {
     cleanup()
     localStorage.clear()
+    resetLocalRepositories()
+    setCreatorIntelAvailableForTests(false)
+    vi.unstubAllGlobals()
   })
 
   it('adds, edits, and soft-deletes a creator from the directory', async () => {
@@ -27,6 +34,9 @@ describe('Creators page edit/delete', () => {
     )
 
     expect(await screen.findByRole('heading', { name: '新增创作者' })).toBeInTheDocument()
+    expect(
+      screen.getByText('创作者情报需要本地 SQLite API。当前 Dexie 模式只能管理目录。'),
+    ).toBeInTheDocument()
 
     await user.type(screen.getByPlaceholderText('姓名'), 'Editable Creator')
     await user.type(screen.getByPlaceholderText('角色（可选）'), 'freelancer')
@@ -59,4 +69,108 @@ describe('Creators page edit/delete', () => {
     expect(await screen.findByText('已删除创作者')).toBeInTheDocument()
     expect(within(directory).queryByText('Renamed Creator')).not.toBeInTheDocument()
   })
+
+  it('imports a URL candidate and keeps planner posts unchanged when the local API is active', async () => {
+    const user = userEvent.setup()
+    const boot = await bootstrapLocalWorkspace(getLocalRepositories())
+    const creator = {
+      id: 'creator-intel-ui',
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      name: 'Intel Creator',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    await getLocalRepositories().creators.upsert(creator)
+    const postsBefore = await getLocalRepositories().posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+    })
+
+    const candidates: Array<Record<string, unknown>> = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.startsWith('/api/creator-intel/capabilities')) {
+        return jsonOk({
+          backend: 'sqlite',
+          brandId: boot.brand.id,
+          workspaceId: boot.workspace.id,
+          youtubeApiKeyConfigured: false,
+          oauthConfigured: { google: false, meta: false, tiktok: false },
+          platforms: ['youtube', 'instagram', 'facebook', 'tiktok'].map((platform) => ({
+            platform,
+            publicAccountDiscovery: false,
+            urlImport: true,
+            fetchAccountProfile: false,
+            fetchContentList: false,
+            fetchContentMetrics: false,
+            fetchAccountMetrics: false,
+            supportsIncrementalSync: false,
+            supportsBatchMetrics: false,
+            requiresOauth: true,
+            requiresPlatformReview: true,
+            notes: [],
+          })),
+        })
+      }
+      if (url.startsWith('/api/creator-discovery/candidates') && (!init || init.method === undefined)) {
+        return jsonOk({ items: candidates, total: candidates.length, page: 1, pageSize: 50 })
+      }
+      if (url === '/api/creator-discovery/import-url') {
+        const candidate = {
+          id: 'cand-1',
+          workspaceId: boot.workspace.id,
+          brandId: boot.brand.id,
+          platform: 'youtube',
+          platformUserId: 'demohandle',
+          dedupeKey: 'uid:demohandle',
+          handle: 'demohandle',
+          displayName: 'demohandle',
+          profileUrl: 'https://youtube.com/@demohandle',
+          source: 'manual_url',
+          query: 'https://www.youtube.com/@demohandle',
+          status: 'pending',
+          matchedCreatorId: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          decidedAt: null,
+        }
+        candidates.splice(0, candidates.length, candidate)
+        return jsonOk(candidate)
+      }
+      if (url.includes('/accounts')) {
+        return jsonOk([])
+      }
+      throw new Error(`Unexpected fetch ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    setCreatorIntelAvailableForTests(true)
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/creators']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '发现与平台账号' })).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('https:// 平台主页或作品链接'), 'https://www.youtube.com/@demohandle')
+    await user.click(screen.getByRole('button', { name: '导入为候选' }))
+    expect(await screen.findByText('已导入候选')).toBeInTheDocument()
+    expect(await screen.findByText('demohandle')).toBeInTheDocument()
+
+    const postsAfter = await getLocalRepositories().posts.list({
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+    })
+    expect(postsAfter.total).toBe(postsBefore.total)
+  })
 })
+
+function jsonOk(data: unknown) {
+  return new Response(JSON.stringify({ ok: true, data }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  })
+}
