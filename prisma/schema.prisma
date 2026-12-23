@@ -15,15 +15,24 @@ model Workspace {
   createdAt    DateTime
   updatedAt    DateTime
 
-  brands         Brand[]
-  contentGroups  ContentGroup[]
-  posts          Post[]
-  metricSnapshots MetricSnapshot[]
-  creators       Creator[]
-  campaigns      Campaign[]
-  assets         Asset[]
-  tags           Tag[]
-  migrationRuns  MigrationRun[]
+  brands                         Brand[]
+  contentGroups                  ContentGroup[]
+  posts                          Post[]
+  metricSnapshots                MetricSnapshot[]
+  creators                       Creator[]
+  campaigns                      Campaign[]
+  assets                         Asset[]
+  tags                           Tag[]
+  migrationRuns                  MigrationRun[]
+  platformIntegrations           PlatformIntegration[]
+  platformConnections            PlatformConnection[]
+  creatorPlatformAccounts        CreatorPlatformAccount[]
+  creatorDiscoveryCandidates     CreatorDiscoveryCandidate[]
+  creatorContents                CreatorContent[]
+  creatorContentMetricSnapshots  CreatorContentMetricSnapshot[]
+  creatorAccountMetricSnapshots  CreatorAccountMetricSnapshot[]
+  creatorSyncJobs                CreatorSyncJob[]
+  creatorSyncLogs                CreatorSyncLog[]
 
   @@index([updatedAt])
   @@map("workspaces")
@@ -36,15 +45,24 @@ model Brand {
   createdAt   DateTime
   updatedAt   DateTime
 
-  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  contentGroups   ContentGroup[]
-  posts           Post[]
-  metricSnapshots MetricSnapshot[]
-  creators        Creator[]
-  campaigns       Campaign[]
-  assets          Asset[]
-  tags            Tag[]
+  workspace                      Workspace                       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contentGroups                  ContentGroup[]
+  posts                          Post[]
+  metricSnapshots                MetricSnapshot[]
+  creators                       Creator[]
+  campaigns                      Campaign[]
+  assets                         Asset[]
+  tags                           Tag[]
+  platformConnections            PlatformConnection[]
+  creatorPlatformAccounts        CreatorPlatformAccount[]
+  creatorDiscoveryCandidates     CreatorDiscoveryCandidate[]
+  creatorContents                CreatorContent[]
+  creatorContentMetricSnapshots  CreatorContentMetricSnapshot[]
+  creatorAccountMetricSnapshots  CreatorAccountMetricSnapshot[]
+  creatorSyncJobs                CreatorSyncJob[]
+  creatorSyncLogs                CreatorSyncLog[]
 
+  @@unique([workspaceId, id])
   @@index([workspaceId])
   @@index([updatedAt])
   @@map("brands")
@@ -148,10 +166,15 @@ model Creator {
   updatedAt       DateTime
   deletedAt       DateTime?
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  posts     Post[]
+  workspace        Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand            Brand                     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  posts            Post[]
+  platformAccounts CreatorPlatformAccount[]
+  contents          CreatorContent[]
+  matchedCandidates CreatorDiscoveryCandidate[]
+  syncJobs          CreatorSyncJob[]
 
+  @@unique([workspaceId, brandId, id])
   @@index([brandId, deletedAt])
   @@index([updatedAt])
   @@map("creators")
@@ -228,4 +251,270 @@ model MigrationRun {
   @@unique([sourceChecksum])
   @@index([status, startedAt])
   @@map("migration_runs")
+}
+
+model PlatformIntegration {
+  id             String   @id
+  workspaceId    String
+  platform       String
+  clientId       String?
+  enabled        Boolean
+  capabilityJson Json
+  quotaJson      Json?
+  rateLimitJson  Json?
+  notes          String?
+  createdAt      DateTime
+  updatedAt      DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, platform])
+  @@map("platform_integrations")
+}
+
+model PlatformConnection {
+  id                         String    @id
+  workspaceId                String
+  brandId                    String
+  provider                   String
+  externalSubjectId          String
+  status                     String
+  scopesJson                 Json?
+  accessTokenCipher          String?
+  refreshTokenCipher         String?
+  resourceCredentialsCipher  String?
+  tokenKeyId                 String?
+  oauthStateHash             String?
+  oauthStateExpiresAt        DateTime?
+  pkceVerifierCipher         String?
+  expiresAt                  DateTime?
+  lastRefreshedAt            DateTime?
+  createdAt                  DateTime
+  updatedAt                  DateTime
+  revokedAt                  DateTime?
+
+  workspace Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand                     @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  accounts  CreatorPlatformAccount[]
+
+  @@unique([workspaceId, brandId, id])
+  @@unique([brandId, provider, externalSubjectId])
+  @@index([brandId, provider, status])
+  @@map("platform_connections")
+}
+
+model CreatorPlatformAccount {
+  id                     String    @id
+  workspaceId            String
+  brandId                String
+  creatorId              String
+  platform               String
+  platformUserId         String
+  handle                 String?
+  displayName            String?
+  profileUrl             String?
+  avatarUrl              String?
+  accountType            String?
+  resourceType           String
+  status                 String
+  discoverySource        String
+  connectionId           String?
+  parentPlatformUserId   String?
+  syncCursor             String?
+  lastContentPublishedAt DateTime?
+  lastSyncedAt           DateTime?
+  lastSyncStatus         String?
+  lastSyncJobId          String?
+  rawProfileJson         Json?
+  createdAt              DateTime
+  updatedAt              DateTime
+  unlinkedAt             DateTime?
+
+  workspace        Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand            Brand                          @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  creator          Creator                        @relation(fields: [workspaceId, brandId, creatorId], references: [workspaceId, brandId, id], onDelete: Restrict)
+  connection       PlatformConnection?            @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  contents         CreatorContent[]
+  accountSnapshots CreatorAccountMetricSnapshot[]
+  syncJobs         CreatorSyncJob[]
+
+  @@unique([workspaceId, brandId, id])
+  @@unique([workspaceId, brandId, platform, platformUserId])
+  @@index([creatorId, platform])
+  @@index([workspaceId, brandId, status])
+  @@index([connectionId])
+  @@map("creator_platform_accounts")
+}
+
+model CreatorDiscoveryCandidate {
+  id               String    @id
+  workspaceId      String
+  brandId          String
+  platform         String
+  platformUserId   String?
+  dedupeKey        String
+  handle           String?
+  displayName      String?
+  profileUrl       String?
+  source           String
+  query            String?
+  status           String
+  matchedCreatorId String?
+  rawCandidateJson Json?
+  createdAt        DateTime
+  updatedAt        DateTime
+  decidedAt        DateTime?
+
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand          Brand     @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  matchedCreator Creator?  @relation(fields: [matchedCreatorId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, brandId, platform, dedupeKey])
+  @@index([brandId, platform, status])
+  @@map("creator_discovery_candidates")
+}
+
+model CreatorContent {
+  id                String    @id
+  workspaceId       String
+  brandId           String
+  creatorId         String
+  platformAccountId String
+  platform          String
+  platformContentId String
+  contentType       String?
+  title             String?
+  caption           String?
+  permalink         String?
+  thumbnailUrl      String?
+  publishedAt       DateTime?
+  durationSeconds   Int?
+  rawContentJson    Json?
+  createdAt         DateTime
+  updatedAt         DateTime
+  deletedAt         DateTime?
+
+  workspace Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand                          @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  creator   Creator                        @relation(fields: [workspaceId, brandId, creatorId], references: [workspaceId, brandId, id], onDelete: Restrict)
+  account   CreatorPlatformAccount         @relation(fields: [workspaceId, brandId, platformAccountId], references: [workspaceId, brandId, id], onDelete: Restrict)
+  snapshots CreatorContentMetricSnapshot[]
+
+  @@unique([workspaceId, brandId, id])
+  @@unique([platformAccountId, platformContentId])
+  @@index([brandId, platform, publishedAt])
+  @@index([creatorId, publishedAt])
+  @@map("creator_contents")
+}
+
+model CreatorContentMetricSnapshot {
+  id               String   @id
+  workspaceId      String
+  brandId          String
+  contentId        String
+  capturedAt       DateTime
+  captureBucket    String
+  source           String
+  views            BigInt?
+  reach            BigInt?
+  impressions      BigInt?
+  likes            BigInt?
+  comments         BigInt?
+  shares           BigInt?
+  saves            BigInt?
+  watchTimeSeconds Float?
+  rawMetricsJson   Json?
+  createdAt        DateTime
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand          @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  content   CreatorContent @relation(fields: [workspaceId, brandId, contentId], references: [workspaceId, brandId, id], onDelete: Cascade)
+
+  @@unique([contentId, source, captureBucket])
+  @@index([contentId, capturedAt])
+  @@index([brandId, capturedAt])
+  @@map("creator_content_metric_snapshots")
+}
+
+model CreatorAccountMetricSnapshot {
+  id                String   @id
+  workspaceId       String
+  brandId           String
+  platformAccountId String
+  capturedAt        DateTime
+  captureBucket     String
+  source            String
+  followerCount     BigInt?
+  followingCount    BigInt?
+  contentCount      BigInt?
+  views             BigInt?
+  likes             BigInt?
+  rawMetricsJson    Json?
+  createdAt         DateTime
+
+  workspace Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand                  @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  account   CreatorPlatformAccount @relation(fields: [workspaceId, brandId, platformAccountId], references: [workspaceId, brandId, id], onDelete: Restrict)
+
+  @@unique([platformAccountId, source, captureBucket])
+  @@index([platformAccountId, capturedAt])
+  @@map("creator_account_metric_snapshots")
+}
+
+model CreatorSyncJob {
+  id                String    @id
+  workspaceId       String
+  brandId           String
+  creatorId         String?
+  platformAccountId String?
+  platform          String?
+  targetKey         String
+  jobType           String
+  status            String
+  requestedBy       String?
+  attempt           Int
+  maxAttempts       Int
+  idempotencyKey    String
+  pageCursor        String?
+  nextRunAt         DateTime?
+  lockedBy          String?
+  leaseUntil        DateTime?
+  heartbeatAt       DateTime?
+  lastAttemptAt     DateTime?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  errorCode         String?
+  errorMessage      String?
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  workspace Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand                   @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+  creator   Creator?                @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  account   CreatorPlatformAccount? @relation(fields: [platformAccountId], references: [id], onDelete: SetNull)
+  logs      CreatorSyncLog[]
+
+  @@unique([workspaceId, brandId, id])
+  @@unique([workspaceId, brandId, idempotencyKey])
+  @@index([brandId, status, createdAt])
+  @@index([nextRunAt, status])
+  @@map("creator_sync_jobs")
+}
+
+model CreatorSyncLog {
+  id          String   @id
+  jobId       String
+  workspaceId String
+  brandId     String
+  level       String
+  message     String
+  detailsJson Json?
+  createdAt   DateTime
+
+  job       CreatorSyncJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brand     Brand          @relation(fields: [workspaceId, brandId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+  @@map("creator_sync_logs")
 }
