@@ -10,6 +10,9 @@ import {
   bindCreatorPlatformAccount,
   enqueueCreatorSyncJob,
   fetchCreatorIntelCapabilities,
+  listCreatorSyncJobLogs,
+  listCreatorSyncJobs,
+  retryCreatorSyncJob,
   importCreatorDiscoveryUrl,
   listAuthorizationResources,
   listCreatorContents,
@@ -25,6 +28,8 @@ import {
   type CreatorIntelConnection,
   type CreatorIntelContent,
   type CreatorIntelResource,
+  type CreatorIntelSyncJob,
+  type CreatorIntelSyncLog,
 } from '@/infrastructure/repositories/createHttpRepositories'
 import { useLocale } from '@/i18n/useLocale'
 
@@ -51,6 +56,9 @@ export function CreatorIntelPanel({
   const [connections, setConnections] = useState<CreatorIntelConnection[]>([])
   const [resources, setResources] = useState<CreatorIntelResource[]>([])
   const [contents, setContents] = useState<CreatorIntelContent[]>([])
+  const [jobs, setJobs] = useState<CreatorIntelSyncJob[]>([])
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
+  const [logs, setLogs] = useState<CreatorIntelSyncLog[]>([])
   const [activeConnectionId, setActiveConnectionId] = useState('')
   const [url, setUrl] = useState('')
   const [query, setQuery] = useState('')
@@ -67,14 +75,16 @@ export function CreatorIntelPanel({
   const creatorIds = creators.map((item) => item.id).join(',')
 
   const refreshIntel = useCallback(async () => {
-    const [nextCapabilities, listed, nextConnections] = await Promise.all([
+    const [nextCapabilities, listed, nextConnections, nextJobs] = await Promise.all([
       fetchCreatorIntelCapabilities(brandId),
       listCreatorDiscoveryCandidates({ brandId, pageSize: 50 }),
       listPlatformAuthorizations(brandId),
+      listCreatorSyncJobs(brandId),
     ])
     setCapabilities(nextCapabilities)
     setCandidates(listed.items)
     setConnections(nextConnections)
+    setJobs(nextJobs)
 
     const accountsByCreator: Record<string, number> = {}
     const ids = creatorIds ? creatorIds.split(',') : []
@@ -484,6 +494,77 @@ export function CreatorIntelPanel({
           </>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">{t.creators.selectCreator}</p>
+        )}
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.syncHistory}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t.creators.syncHistoryHint}</p>
+        {jobs.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">{t.creators.syncHistoryEmpty}</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {jobs.map((job) => (
+              <li key={job.id} className="rounded border border-border/70 px-3 py-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{job.status}</span>
+                  <span className="text-muted-foreground">
+                    {job.platform ?? '—'} · {job.createdAt ?? '—'}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const nextLogs = await listCreatorSyncJobLogs({ jobId: job.id, brandId })
+                        setSelectedJobId(job.id)
+                        setLogs(nextLogs)
+                      }, t.creators.syncLogsFailed)
+                    }
+                  >
+                    {t.creators.viewLogs}
+                  </Button>
+                  {job.status === 'failed' || job.status === 'blocked' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const retried = await retryCreatorSyncJob({ jobId: job.id, brandId })
+                          setMessage(
+                            retried.status === 'blocked'
+                              ? t.creators.syncBlocked
+                              : t.creators.syncQueued,
+                          )
+                        }, t.creators.syncFailed)
+                      }
+                    >
+                      {t.creators.retrySync}
+                    </Button>
+                  ) : null}
+                </div>
+                {job.errorMessage ? (
+                  <p className="mt-1 text-xs text-muted-foreground">{job.errorMessage}</p>
+                ) : null}
+                {selectedJobId === job.id ? (
+                  <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                    {logs.length === 0 ? (
+                      <li>{t.creators.syncLogsEmpty}</li>
+                    ) : (
+                      logs.map((log) => (
+                        <li key={log.id}>
+                          {log.createdAt} · {log.level} · {log.message}
+                          {log.code ? ` · ${log.code}` : ''}
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
