@@ -7,9 +7,25 @@ import {
   parseCreatorIntelUrl,
   resourceTypeForPlatform,
 } from '../src/domain/creatorIntel/urlSafety.ts'
-import type { IntelPlatform } from '../src/domain/creatorIntel/types.ts'
+import type { IntelPlatform, ProviderErrorCode, ProviderResult } from '../src/domain/creatorIntel/types.ts'
 import { ApiError } from './http.ts'
 import { getCreatorPlatformProvider } from './providers/index.ts'
+
+function throwProviderError(result: ProviderResult<unknown>): never {
+  const code = result.errorCode ?? 'UNAVAILABLE'
+  const message = result.unavailableReason ?? 'Search is unavailable'
+  const statusByCode: Partial<Record<ProviderErrorCode, number>> = {
+    INVALID_URL: 400,
+    UNAUTHORIZED: 401,
+    FORBIDDEN: 403,
+    NOT_FOUND: 404,
+    RATE_LIMITED: 429,
+    QUOTA_EXCEEDED: 429,
+    TRANSIENT: 502,
+    UNAVAILABLE: 503,
+  }
+  throw new ApiError(statusByCode[code] ?? 503, code, message)
+}
 
 function toCandidate(row: {
   id: string
@@ -91,6 +107,93 @@ async function requireBrand(prisma: PrismaClient, brandId: string) {
 
 export function createCreatorDiscoveryService(prisma: PrismaClient) {
   return {
+    async search(input: {
+      brandId: string
+      platform: IntelPlatform
+      query: string
+      cursor?: string
+      pageSize?: number
+    }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const query = input.query.trim()
+      if (!query) throw new ApiError(400, 'VALIDATION_ERROR', 'Search query is required')
+
+      const discovered = await getCreatorPlatformProvider(input.platform).discoverAccounts(
+        query,
+        { cursor: input.cursor, pageSize: input.pageSize },
+        { workspaceId: brand.workspaceId, brandId: brand.id },
+      )
+      if (!discovered.ok || !discovered.data) throwProviderError(discovered)
+
+      const items = []
+      for (const account of discovered.data.items) {
+        if (!account.platformUserId) continue
+        const dedupeKey = `uid:${account.platformUserId}`
+        const existing = await prisma.creatorDiscoveryCandidate.findUnique({
+          where: {
+            workspaceId_brandId_platform_dedupeKey: {
+              workspaceId: brand.workspaceId,
+              brandId: brand.id,
+              platform: input.platform,
+              dedupeKey,
+            },
+          },
+        })
+        if (existing) {
+          items.push(toCandidate(existing))
+          continue
+        }
+
+        const now = new Date()
+        try {
+          const created = await prisma.creatorDiscoveryCandidate.create({
+            data: {
+              id: createId(),
+              workspaceId: brand.workspaceId,
+              brandId: brand.id,
+              platform: input.platform,
+              platformUserId: account.platformUserId,
+              dedupeKey,
+              handle: account.handle ?? null,
+              displayName: account.displayName ?? account.handle ?? account.platformUserId,
+              profileUrl: account.profileUrl ?? null,
+              source: input.platform === 'youtube' ? 'youtube_search' : 'search',
+              query,
+              status: 'pending',
+              rawCandidateJson: account.raw as unknown as Prisma.InputJsonValue,
+              createdAt: now,
+              updatedAt: now,
+            },
+          })
+          items.push(toCandidate(created))
+        } catch (error) {
+          const raced = await prisma.creatorDiscoveryCandidate.findUnique({
+            where: {
+              workspaceId_brandId_platform_dedupeKey: {
+                workspaceId: brand.workspaceId,
+                brandId: brand.id,
+                platform: input.platform,
+                dedupeKey,
+              },
+            },
+          })
+          if (raced) {
+            items.push(toCandidate(raced))
+            continue
+          }
+          throw error
+        }
+      }
+
+      return {
+        items,
+        nextCursor: discovered.data.nextCursor ?? null,
+        pageSize: input.pageSize ?? 10,
+        query,
+        platform: input.platform,
+      }
+    },
+
     async importUrl(input: { brandId: string; url: string; platform?: IntelPlatform }) {
       const brand = await requireBrand(prisma, input.brandId)
       let parsed

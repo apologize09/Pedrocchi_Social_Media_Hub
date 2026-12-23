@@ -9,6 +9,7 @@ describe('creator platform providers', () => {
   })
 
   it('does not call the network when a capability is unavailable', async () => {
+    delete process.env.YOUTUBE_API_KEY
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
     const ctx = { workspaceId: 'ws', brandId: 'brand' }
