@@ -55,6 +55,7 @@ interface AnalyticsWorkspaceData {
     contentCount: PeriodComparison
     views: PeriodComparison
     reach: PeriodComparison
+    impressions: PeriodComparison
     engagements: PeriodComparison
     weightedEngagementRateByReach: PeriodComparison
     targetAchievement: PeriodComparison
@@ -183,6 +184,7 @@ export function useAnalyticsWorkspaceData(): AnalyticsWorkspaceData {
         contentCount: comparePeriods(currentTotals.contentCount, previousTotals.contentCount),
         views: comparePeriods(currentTotals.views, previousTotals.views),
         reach: comparePeriods(currentTotals.reach, previousTotals.reach),
+        impressions: comparePeriods(currentTotals.impressions, previousTotals.impressions),
         engagements: comparePeriods(currentTotals.engagements, previousTotals.engagements),
         weightedEngagementRateByReach: comparePeriods(
           currentTotals.weightedEngagementRateByReach,

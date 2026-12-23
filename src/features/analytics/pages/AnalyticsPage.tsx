@@ -41,7 +41,7 @@ export function AnalyticsPage() {
 
       <CoverageStrip coverage={data.coverage} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <KpiCard
           label={t.analytics.kpi.content}
           value={data.currentTotals.contentCount}
@@ -65,6 +65,12 @@ export function AnalyticsPage() {
           value={data.currentTotals.reach}
           comparison={data.comparisons.reach}
           hint={t.analytics.hints.reach}
+        />
+        <KpiCard
+          label={t.analytics.kpi.impressions}
+          value={data.currentTotals.impressions}
+          comparison={data.comparisons.impressions}
+          hint={t.analytics.hints.impressions}
         />
         <KpiCard
           label={t.analytics.kpi.rateByViews}

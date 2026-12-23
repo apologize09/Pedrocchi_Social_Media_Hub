@@ -36,7 +36,7 @@ export function OverviewPage() {
 
       <CoverageStrip coverage={data.coverage} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <KpiCard
           label={t.analytics.kpi.content}
           value={data.currentTotals.contentCount}
@@ -57,6 +57,13 @@ export function OverviewPage() {
           comparison={data.comparisons.reach}
           hint={t.analytics.hints.reach}
           coverageLabel={`${t.analytics.coverage.short}: ${formatPercent(data.coverage.pctReach, 0)}`}
+        />
+        <KpiCard
+          label={t.analytics.kpi.impressions}
+          value={data.currentTotals.impressions}
+          comparison={data.comparisons.impressions}
+          hint={t.analytics.hints.impressions}
+          coverageLabel={`${t.analytics.coverage.short}: ${formatPercent(data.coverage.pctImpressions, 0)}`}
         />
         <KpiCard
           label={t.analytics.kpi.engagements}

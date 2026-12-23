@@ -45,6 +45,18 @@ describe('Reports page', () => {
       source: 'manual',
       createdAt: now,
     })
+    await repos.metricSnapshots.create({
+      id: `${post.id}-impressions`,
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      postId: post.id,
+      platform: 'instagram',
+      metricKey: 'impressions',
+      metricValue: 240,
+      capturedAt: now,
+      source: 'manual',
+      createdAt: now,
+    })
 
     render(
       <LocaleProvider>
@@ -62,6 +74,8 @@ describe('Reports page', () => {
     expect(await screen.findByText('周度表现报告')).toBeInTheDocument()
     expect(screen.getAllByText('执行摘要').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/在 .*，发布内容/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('曝光').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('240').length).toBeGreaterThan(0)
 
     await user.selectOptions(screen.getByDisplayValue('周报'), 'monthly')
     expect(screen.getByDisplayValue('月报')).toBeInTheDocument()

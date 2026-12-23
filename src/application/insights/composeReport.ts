@@ -28,6 +28,7 @@ export interface ReportLocale {
   labels: {
     views: string
     reach: string
+    impressions: string
     engagements: string
     rate: string
     target: string
@@ -103,6 +104,7 @@ const defaultLocale: ReportLocale = {
   labels: {
     views: 'Views',
     reach: 'Reach',
+    impressions: 'Impressions',
     engagements: 'Engagements',
     rate: 'Weighted rate (reach)',
     target: 'Target achievement',
@@ -135,7 +137,7 @@ const defaultLocale: ReportLocale = {
   },
   appendix: {
     coverageNote:
-      'Views coverage {views}; reach coverage {reach}; eligible published posts {eligible}.',
+      'Views coverage {views}; reach coverage {reach}; impressions coverage {impressions}; eligible published posts {eligible}.',
     provider: 'Insight provider: local-rules-v1',
     thresholds:
       'Thresholds: planRatio≥{planRatio}, highPerformer≥{highPerformer}× median, lowEngagement≤{lowEngagement}× median, target≥{target}%, coverage≥{coverage}%, minSample={minSample}',
@@ -182,6 +184,10 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
       input.coverage.pctViews === null ? '—' : `${Math.round(input.coverage.pctViews)}%`,
     reach:
       input.coverage.pctReach === null ? '—' : `${Math.round(input.coverage.pctReach)}%`,
+    impressions:
+      input.coverage.pctImpressions === null
+        ? '—'
+        : `${Math.round(input.coverage.pctImpressions)}%`,
     eligible: input.coverage.eligiblePublished,
   })
 
@@ -222,6 +228,7 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
           [locale.labels.posts, input.totals.publishedCount],
           [locale.labels.views, input.totals.views ?? '—'],
           [locale.labels.reach, input.totals.reach ?? '—'],
+          [locale.labels.impressions, input.totals.impressions ?? '—'],
           [locale.labels.engagements, input.totals.engagements ?? '—'],
           [
             locale.labels.rate,
@@ -247,6 +254,7 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
           locale.labels.posts,
           locale.labels.views,
           locale.labels.reach,
+          locale.labels.impressions,
           locale.labels.rate,
         ],
         rows: input.platformRows.map((row) => [
@@ -254,6 +262,7 @@ export function composeReport(input: ComposeReportInput): ReportDocument {
           row.publishedCount,
           row.views ?? '—',
           row.reach ?? '—',
+          row.impressions ?? '—',
           row.weightedEngagementRateByReach === null
             ? '—'
             : `${row.weightedEngagementRateByReach.toFixed(1)}%`,
