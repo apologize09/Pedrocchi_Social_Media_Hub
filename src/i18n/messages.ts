@@ -46,12 +46,14 @@ export const messages = {
       },
       analytics: {
         title: '数据分析',
-        description: '按日期、平台、创作者、活动与内容类型筛选的对比与趋势；多平台内容按内容组汇总。',
+        description:
+          '按日期、平台、创作者、活动与内容类型筛选的对比与趋势；多平台内容按内容组汇总。',
         hint: '加权互动率默认按触达；样本量可调；多平台内容合并为一条内容。',
       },
       creatorAnalytics: {
         title: '情报分析',
-        description: '只基于已采集的创作者作品快照。与现有数据分析并列，缺失指标显示为 —。',
+        description:
+          '只基于已采集的创作者作品快照。与现有数据分析并列，缺失指标显示为 —。',
         hint: '不读取内容规划帖子，也不改现有 KPI。',
       },
       creatorInsights: {
@@ -83,7 +85,8 @@ export const messages = {
       weekStartLabel: '周起始（临时默认）',
       monday: '周一',
       sunday: '周日',
-      timezoneHint: '仅日期导入、周期统计、排期展示和本周筛选都按此时区计算。默认仍为 UTC，可在此更改。',
+      timezoneHint:
+        '仅日期导入、周期统计、排期展示和本周筛选都按此时区计算。默认仍为 UTC，可在此更改。',
       saveWorkspace: '保存工作区设置',
       workspaceSaved: '工作区设置已保存',
       invalidTimezone: '时区无效',
@@ -106,7 +109,8 @@ export const messages = {
       checksumVerified: '已通过',
       checksumLegacy: '旧版备份，无校验和',
       currentCounts: '当前工作区',
-      replaceWarning: '确认后将替换当前工作区全部本地数据。恢复前会先下载当前工作区备份。',
+      replaceWarning:
+        '确认后将替换当前工作区全部本地数据。恢复前会先下载当前工作区备份。',
       preRestoreDownloaded: '已下载恢复前备份',
       demoSection: '演示数据',
       demoWarning:
@@ -119,7 +123,8 @@ export const messages = {
       oauthSection: '平台授权配置',
       oauthHint:
         '客户端密钥和加密密钥只保存在本机服务器，接口不会回传密钥。Google 对应 YouTube，Meta 对应 Facebook 与 Instagram，TikTok 单独配置。保存后到创作者页连接账号。',
-      oauthDexieNotice: '平台授权配置需要本地 SQLite API。当前 Dexie 模式不能写入服务器密钥。',
+      oauthDexieNotice:
+        '平台授权配置需要本地 SQLite API。当前 Dexie 模式不能写入服务器密钥。',
       oauthConfigured: '已配置',
       oauthMissing: '未配置',
       oauthVaultLabel: '本地令牌加密',
@@ -134,7 +139,8 @@ export const messages = {
         tiktok: 'TikTok',
       },
       oauthProviderHints: {
-        google: '在 Google Cloud 创建 Web 应用，启用 YouTube Data API，并把下方回调地址加入授权回调。',
+        google:
+          '在 Google Cloud 创建 Web 应用，启用 YouTube Data API，并把下方回调地址加入授权回调。',
         meta: '在 Meta 开发者后台创建应用并开启 Facebook 登录。Instagram 需要专业账号并绑定可管理的 Page。',
         tiktok: '在 TikTok 开发者后台创建应用，打开 Login Kit，并登记下方回调地址。',
       },
@@ -332,7 +338,8 @@ export const messages = {
       importDone: '导入完成',
       importFailed: '导入失败',
       invalidFile: '文件无效或无法解析',
-      safetyNote: '导入前请确认映射与重复策略。字符串按不可信文本处理，不会自动抓取远程链接。',
+      safetyNote:
+        '导入前请确认映射与重复策略。字符串按不可信文本处理，不会自动抓取远程链接。',
     },
     analytics: {
       empty: '当前筛选下暂无数据。',
@@ -389,7 +396,8 @@ export const messages = {
         views: '平台报告的观看合计（非去重）。',
         reach: '平台报告的触达合计；跨平台相加不等于独立人数。',
         impressions: '曝光与观看、触达不同，保持分列。',
-        engagements: '优先使用 engagements；否则汇总已知 likes/comments/shares/saves，并标记部分覆盖。',
+        engagements:
+          '优先使用 engagements；否则汇总已知 likes/comments/shares/saves，并标记部分覆盖。',
         rate: '加权互动率 = 互动合计 / 触达合计 × 100。',
         rateByViews: '加权互动率 = 互动合计 / 观看合计 × 100。',
         target: '含多目标指标：有实际值的目标项实际合计 / 目标合计 × 100。',
@@ -421,7 +429,8 @@ export const messages = {
         frequencyHint: '按所选粒度统计周期内已发布内容数（多平台内容组合并计数）。',
       },
       charts: {
-        separateAxesNote: '观看、触达、互动分列展示；跨平台合计为平台报告值之和，非去重受众。',
+        separateAxesNote:
+          '观看、触达、互动分列展示；跨平台合计为平台报告值之和，非去重受众。',
         platformSumNote: '跨平台合计为平台报告值之和，不等于独立触达人数。',
       },
       rank: {
@@ -473,7 +482,8 @@ export const messages = {
       },
       intelDexieNotice: '创作者情报需要本地 SQLite API。当前 Dexie 模式只能管理目录。',
       intelTitle: '发现与平台账号',
-      intelHint: 'URL 导入只解析链接。YouTube 公开搜索需要服务器 API Key。不会写入内容规划帖子。',
+      intelHint:
+        'URL 导入只解析链接。YouTube 公开搜索需要服务器 API Key。不会写入内容规划帖子。',
       capabilities: '平台能力',
       searchEnabled: '可公开搜索',
       searchDisabled: '不可公开搜索',
@@ -502,7 +512,8 @@ export const messages = {
       bindUrl: '绑定 URL',
       bound: '已绑定平台账号',
       bindFailed: '绑定失败',
-      urlBindHint: '输入各平台主页 URL，先解析确认账号，再绑定到当前创作者。不会抓取页面，未授权时也不会采集作品。',
+      urlBindHint:
+        '输入各平台主页 URL，先解析确认账号，再绑定到当前创作者。不会抓取页面，未授权时也不会采集作品。',
       previewBind: '解析并预览',
       confirmBind: '确认绑定',
       previewReady: '请确认以下账号后再绑定。',
@@ -515,10 +526,14 @@ export const messages = {
         tiktok: 'https://www.tiktok.com/@handle',
       },
       viewAccounts: '查看账号',
+      viewingAccountsAction: '正在查看',
+      viewAccountsHint: '点击「查看账号」后，目录会标出当前创作者，并打开下方平台账号。',
+      viewingAccounts: '正在查看 {name} 的平台账号',
       contentLibrary: '作品库',
       contentLibraryEmpty: '还没有已同步作品。未授权账号不会采集外部作品。',
       authTitle: '平台授权',
-      authHint: '授权只保存在本地服务器。未配置客户端时不能开始授权，也不会伪造采集结果。',
+      authHint:
+        '授权只保存在本地服务器。未配置客户端时不能开始授权，也不会伪造采集结果。',
       authOpenSettings: '到设置页填写平台授权配置',
       authConnect: { google: '连接 Google', meta: '连接 Meta', tiktok: '连接 TikTok' },
       authUnavailable: {
@@ -535,16 +550,45 @@ export const messages = {
       bindResource: '绑定到当前创作者',
       resourceBound: '已绑定授权资源',
       syncNow: '同步',
+      syncing: '同步中',
       syncQueued: '已加入同步队列',
+      syncInProgress: '正在同步该账号，请稍候。',
+      syncSucceeded: '同步完成，作品库已刷新。',
+      syncFailedStatus: '同步失败，请查看同步历史中的错误。',
+      syncStillQueued: '同步仍在进行，请稍后在同步历史查看结果。',
       syncBlocked: '未授权，同步任务已阻止',
       syncFailed: '同步请求失败',
       syncHistory: '同步历史',
-      syncHistoryHint: '只显示本品牌已创建的同步任务与日志。未授权任务保持阻止，不会扩大采集。',
+      syncHistoryHint:
+        '只显示本品牌已创建的同步任务与日志。未授权任务保持阻止，不会扩大采集。',
       syncHistoryEmpty: '还没有同步任务。',
       viewLogs: '查看日志',
+      viewingLogs: '正在加载日志',
+      logsLoaded: '已打开该任务日志',
       retrySync: '重试',
+      retrying: '重试中',
       syncLogsFailed: '同步日志加载失败',
       syncLogsEmpty: '该任务还没有日志。',
+      actionRunning: '正在处理，请稍候。',
+      importing: '导入中',
+      searching: '搜索中',
+      binding: '绑定中',
+      accepting: '接受中',
+      rejecting: '拒绝中',
+      listingResources: '正在列出资源',
+      revoking: '撤销中',
+      connecting: '正在打开授权',
+      resourcesListed: '已列出可管理资源',
+      accountLinked: '已关联',
+      accountUnlinked: '未授权',
+      jobStatus: {
+        queued: '排队中',
+        running: '同步中',
+        retry_wait: '等待重试',
+        succeeded: '已完成',
+        failed: '失败',
+        blocked: '已阻止',
+      },
       pending: '待处理',
       statusAccepted: '已接受',
       statusRejected: '已拒绝',
@@ -602,7 +646,8 @@ export const messages = {
         },
         missing_views: {
           title: '部分作品缺少观看',
-          claim: '{contentCount} 条已授权作品中有 {missingViews} 条观看为空。缺失值保持为空，不记为 0。',
+          claim:
+            '{contentCount} 条已授权作品中有 {missingViews} 条观看为空。缺失值保持为空，不记为 0。',
         },
         top_content: {
           title: '已授权作品中的最高观看',
@@ -618,11 +663,13 @@ export const messages = {
         },
         small_sample: {
           title: '样本量较小',
-          claim: '已授权作品 {contentCount} 条，其中 {knownViewCount} 条有观看。样本不足时只作观察。',
+          claim:
+            '已授权作品 {contentCount} 条，其中 {knownViewCount} 条有观看。样本不足时只作观察。',
         },
         authorized_summary: {
           title: '已授权采集摘要',
-          claim: '已授权账号 {authorizedAccountCount} 个，作品 {contentCount} 条，其中 {knownViewCount} 条有观看。',
+          claim:
+            '已授权账号 {authorizedAccountCount} 个，作品 {contentCount} 条，其中 {knownViewCount} 条有观看。',
         },
       },
     },
@@ -736,12 +783,10 @@ export const messages = {
           '{count} 条帖子的互动/触达低于周期中位数（{median}%）的 {thresholdPct}%。',
         lowEngagementCaveat: '观察结论——调整创意/CTA 前请复核。',
         platformTitle: '观看合计领先平台',
-        platformClaim:
-          '{platform} 本周期观看合计 {views}，覆盖平台帖 {posts} 条。',
+        platformClaim: '{platform} 本周期观看合计 {views}，覆盖平台帖 {posts} 条。',
         platformCaveat: '跨平台观看合计不可直接当作可比受众规模。',
         creatorTitle: '当前排序下的领先创作者',
-        creatorClaim:
-          '{creator} 排名第一：内容 {contentCount} 条，观看合计 {views}。',
+        creatorClaim: '{creator} 排名第一：内容 {contentCount} 条，观看合计 {views}。',
         evidence: {
           contentCount: '内容数',
           publishedCount: '平台帖数',
@@ -794,16 +839,19 @@ export const messages = {
     phase0Body: 'No business data or persistence is wired yet.',
     loadingWorkspace: 'Initializing local workspace…',
     bootstrapError: 'Failed to initialize local workspace',
-    demoBanner: 'Showing [demo]-tagged sample data for preview. This is not live operations data.',
+    demoBanner:
+      'Showing [demo]-tagged sample data for preview. This is not live operations data.',
     pages: {
       overview: {
         title: 'Overview',
-        description: 'Selected-period KPIs, trends, platform breakdown, and attention items.',
+        description:
+          'Selected-period KPIs, trends, platform breakdown, and attention items.',
         hint: 'Views / Reach / Impressions stay distinct; missing values show as —.',
       },
       contentPlanner: {
         title: 'Content Planner',
-        description: 'Spreadsheet-style planning, filters, bulk actions, and CSV/XLSX import/export.',
+        description:
+          'Spreadsheet-style planning, filters, bulk actions, and CSV/XLSX import/export.',
         hint: 'CSV/XLSX import mapping and current-view export are available.',
       },
       analytics: {
@@ -826,7 +874,8 @@ export const messages = {
       },
       creators: {
         title: 'Creators',
-        description: 'Creator directory and ranking with a minimum published-post filter.',
+        description:
+          'Creator directory and ranking with a minimum published-post filter.',
         hint: 'Unassigned content remains visible as Unassigned.',
       },
       reports: {
@@ -907,23 +956,28 @@ export const messages = {
         google:
           'Create a Web application in Google Cloud, enable YouTube Data API, and add the callback URL below.',
         meta: 'Create a Meta app with Facebook Login. Instagram needs a professional account linked to a managed Page.',
-        tiktok: 'Create a TikTok developer app, enable Login Kit, and register the callback URL below.',
+        tiktok:
+          'Create a TikTok developer app, enable Login Kit, and register the callback URL below.',
       },
       oauthClientId: 'Client ID',
       oauthClientSecret: 'Client secret',
-      oauthSecretPlaceholder: 'Leave blank to keep a saved secret. The current value is never shown.',
+      oauthSecretPlaceholder:
+        'Leave blank to keep a saved secret. The current value is never shown.',
       oauthSecretKept: 'Saved; leave blank to keep it',
       oauthYoutubeKeyLabel: 'YouTube public search API key',
-      oauthYoutubeKeyHint: 'Used only for public YouTube account search. Authorized collection still needs Google OAuth.',
+      oauthYoutubeKeyHint:
+        'Used only for public YouTube account search. Authorized collection still needs Google OAuth.',
       oauthRedirectLabel: 'Authorization callback URL',
-      oauthRedirectHint: 'Paste this exact URL into the Google, Meta, and TikTok app callback lists.',
+      oauthRedirectHint:
+        'Paste this exact URL into the Google, Meta, and TikTok app callback lists.',
       oauthCopyRedirect: 'Copy callback URL',
       oauthSuccessRedirectLabel: 'Return URL after authorization',
       oauthSave: 'Save platform authorization settings',
       oauthSaved: 'Platform authorization settings saved',
       oauthSaveFailed: 'Failed to save platform authorization settings',
       oauthLoadFailed: 'Failed to load platform authorization settings',
-      oauthApiOutdated: 'The local API does not include the authorization settings route yet. Restart the local API, then save again.',
+      oauthApiOutdated:
+        'The local API does not include the authorization settings route yet. Restart the local API, then save again.',
       oauthCopied: 'Callback URL copied',
       oauthCopyFailed: 'Unable to copy the callback URL',
       oauthOpenCreators: 'Go to Creators to connect accounts',
@@ -1076,12 +1130,14 @@ export const messages = {
     },
     ie: {
       title: 'Import / Export',
-      subtitle: 'Export the current filtered view, or upload CSV/XLSX to map, preview, and confirm import.',
+      subtitle:
+        'Export the current filtered view, or upload CSV/XLSX to map, preview, and confirm import.',
       close: 'Close',
       exportTitle: 'Export',
       exportHint:
         'Exports one row per platform post, keeping each platform URL, status, dates, and metrics. Shared contentGroupId regroups siblings on re-import.',
-      exportSummary: 'Will export {posts} platform post(s) covering {contents} content unit(s).',
+      exportSummary:
+        'Will export {posts} platform post(s) covering {contents} content unit(s).',
       exportCsv: 'Export CSV',
       exportXlsx: 'Export XLSX',
       importTitle: 'Import',
@@ -1169,7 +1225,8 @@ export const messages = {
           'Prefer stored engagements; otherwise sum known likes/comments/shares/saves and mark partial coverage.',
         rate: 'Weighted engagement rate = engagements / reach × 100.',
         rateByViews: 'Weighted engagement rate = engagements / views × 100.',
-        target: 'Includes multi-target metrics: sum(actual) / sum(target) × 100 for pairs with data.',
+        target:
+          'Includes multi-target metrics: sum(actual) / sum(target) × 100 for pairs with data.',
         avgViewsContent: 'Total views / content units (a content group counts as 1).',
         topContent:
           'Multi-platform siblings are ranked as one content unit; metric values are summed across platforms.',
@@ -1272,7 +1329,8 @@ export const messages = {
       searchFailed: 'Search failed',
       searchUnavailable: 'Public search is unavailable',
       candidatesTitle: 'Discovery candidates',
-      emptyCandidates: 'No candidates yet. Import a URL, or search YouTube when a key is configured.',
+      emptyCandidates:
+        'No candidates yet. Import a URL, or search YouTube when a key is configured.',
       accept: 'Accept',
       reject: 'Reject',
       accepted: 'Candidate accepted and account bound',
@@ -1292,7 +1350,8 @@ export const messages = {
       confirmBind: 'Confirm bind',
       previewReady: 'Confirm these accounts before binding.',
       previewNeedUrl: 'Enter at least one platform profile URL.',
-      previewNeedAccountUrl: 'Content URLs cannot bind an account. Use a platform profile URL.',
+      previewNeedAccountUrl:
+        'Content URLs cannot bind an account. Use a platform profile URL.',
       platformUrlPlaceholder: {
         youtube: 'https://www.youtube.com/@handle or /channel/...',
         instagram: 'https://www.instagram.com/handle',
@@ -1300,13 +1359,22 @@ export const messages = {
         tiktok: 'https://www.tiktok.com/@handle',
       },
       viewAccounts: 'View accounts',
+      viewingAccountsAction: 'Viewing',
+      viewAccountsHint:
+        'Choose View accounts to highlight the creator and open the platform accounts below.',
+      viewingAccounts: 'Viewing platform accounts for {name}',
       contentLibrary: 'Content library',
-      contentLibraryEmpty: 'No synced works yet. Unauthorized accounts do not collect external works.',
+      contentLibraryEmpty:
+        'No synced works yet. Unauthorized accounts do not collect external works.',
       authTitle: 'Platform authorization',
       authHint:
         'Authorization stays on the local server. Unconfigured clients cannot start OAuth or fake collection.',
       authOpenSettings: 'Open Settings to enter platform authorization credentials',
-      authConnect: { google: 'Connect Google', meta: 'Connect Meta', tiktok: 'Connect TikTok' },
+      authConnect: {
+        google: 'Connect Google',
+        meta: 'Connect Meta',
+        tiktok: 'Connect TikTok',
+      },
       authUnavailable: {
         google: 'Google not configured',
         meta: 'Meta not configured',
@@ -1321,7 +1389,12 @@ export const messages = {
       bindResource: 'Bind to selected creator',
       resourceBound: 'Authorized resource bound',
       syncNow: 'Sync',
+      syncing: 'Syncing',
       syncQueued: 'Sync job queued',
+      syncInProgress: 'Syncing this account. Please wait.',
+      syncSucceeded: 'Sync finished. Content library refreshed.',
+      syncFailedStatus: 'Sync failed. Check the error in sync history.',
+      syncStillQueued: 'Sync is still running. Check sync history shortly.',
       syncBlocked: 'Sync blocked without authorization',
       syncFailed: 'Sync request failed',
       syncHistory: 'Sync history',
@@ -1329,18 +1402,43 @@ export const messages = {
         'Shows sync jobs and logs for this brand only. Unauthorized jobs stay blocked and do not expand collection.',
       syncHistoryEmpty: 'No sync jobs yet.',
       viewLogs: 'View logs',
+      viewingLogs: 'Loading logs',
+      logsLoaded: 'Opened logs for this job',
       retrySync: 'Retry',
+      retrying: 'Retrying',
       syncLogsFailed: 'Failed to load sync logs',
       syncLogsEmpty: 'This job has no logs yet.',
+      actionRunning: 'Working. Please wait.',
+      importing: 'Importing',
+      searching: 'Searching',
+      binding: 'Binding',
+      accepting: 'Accepting',
+      rejecting: 'Rejecting',
+      listingResources: 'Listing resources',
+      revoking: 'Revoking',
+      connecting: 'Opening authorization',
+      resourcesListed: 'Manageable resources listed',
+      accountLinked: 'Linked',
+      accountUnlinked: 'Unauthorized',
+      jobStatus: {
+        queued: 'Queued',
+        running: 'Running',
+        retry_wait: 'Retry wait',
+        succeeded: 'Succeeded',
+        failed: 'Failed',
+        blocked: 'Blocked',
+      },
       pending: 'Pending',
       statusAccepted: 'Accepted',
       statusRejected: 'Rejected',
     },
     creatorAnalytics: {
-      dexieNotice: 'Intel analytics needs the local SQLite API. Dexie mode does not read collected snapshots.',
+      dexieNotice:
+        'Intel analytics needs the local SQLite API. Dexie mode does not read collected snapshots.',
       loadFailed: 'Failed to load intel analytics',
       loading: 'Loading intel analytics…',
-      empty: 'No synced content yet. Unauthorized accounts do not collect external works.',
+      empty:
+        'No synced content yet. Unauthorized accounts do not collect external works.',
       emptyTrend: 'No snapshot trend yet.',
       noRows: 'No rows yet',
       platform: 'Platform',
@@ -1387,7 +1485,8 @@ export const messages = {
         },
         no_authorized_content: {
           title: 'Authorized accounts have no content yet',
-          claim: '{authorizedAccountCount} authorized accounts have no synced content yet.',
+          claim:
+            '{authorizedAccountCount} authorized accounts have no synced content yet.',
         },
         missing_views: {
           title: 'Some content is missing views',
@@ -1429,7 +1528,8 @@ export const messages = {
       insights: 'Rule insights',
       thresholds: 'Insight thresholds (visible & adjustable)',
       exportPdf: 'Export PDF',
-      exportHint: 'Opens the print dialog — choose “Save as PDF”. Output matches current filters.',
+      exportHint:
+        'Opens the print dialog — choose “Save as PDF”. Output matches current filters.',
       provider: 'Insight provider',
       providerLocal: 'Local rules v1 (no model API keys)',
       confidence: 'Confidence',
@@ -1509,7 +1609,8 @@ export const messages = {
         executiveTitle: 'Executive summary',
         executiveClaim:
           'In {period}, {contentCount} content unit(s) published across {publishedCount} platform post(s); views sum {views}, reach sum {reach}.',
-        executiveCaveat: 'Totals are sums of platform-reported values, not unique audience.',
+        executiveCaveat:
+          'Totals are sums of platform-reported values, not unique audience.',
         coverageTitle: 'Low views coverage',
         coverageClaim:
           'Only {pctViews} of eligible published posts have views in this period (threshold {threshold}%).',

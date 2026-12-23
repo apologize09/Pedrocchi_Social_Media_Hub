@@ -45,7 +45,18 @@ interface CreatorIntelPanelProps {
   creators: Creator[]
   selectedCreatorId: string | null
   onSelectCreator: (creatorId: string | null) => void
-  onCountsChange?: (counts: { candidateCount: number; accountsByCreator: Record<string, number> }) => void
+  onCountsChange?: (counts: {
+    candidateCount: number
+    accountsByCreator: Record<string, number>
+  }) => void
+}
+
+const ACTIVE_SYNC_STATUSES = new Set(['queued', 'running', 'retry_wait'])
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms)
+  })
 }
 
 export function CreatorIntelPanel({
@@ -57,7 +68,8 @@ export function CreatorIntelPanel({
 }: CreatorIntelPanelProps) {
   const { t } = useLocale()
   const intelAvailable = isCreatorIntelAvailable()
-  const [capabilities, setCapabilities] = useState<CreatorIntelCapabilitiesResponse | null>(null)
+  const [capabilities, setCapabilities] =
+    useState<CreatorIntelCapabilitiesResponse | null>(null)
   const [candidates, setCandidates] = useState<CreatorIntelCandidate[]>([])
   const [accounts, setAccounts] = useState<CreatorIntelAccount[]>([])
   const [connections, setConnections] = useState<CreatorIntelConnection[]>([])
@@ -66,6 +78,7 @@ export function CreatorIntelPanel({
   const [jobs, setJobs] = useState<CreatorIntelSyncJob[]>([])
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
   const [logs, setLogs] = useState<CreatorIntelSyncLog[]>([])
+  const [logsLoading, setLogsLoading] = useState(false)
   const [activeConnectionId, setActiveConnectionId] = useState('')
   const [url, setUrl] = useState('')
   const [query, setQuery] = useState('')
@@ -81,11 +94,13 @@ export function CreatorIntelPanel({
   const [acceptCreatorId, setAcceptCreatorId] = useState('')
   const [urlDraftCreatorId, setUrlDraftCreatorId] = useState(selectedCreatorId)
   const [busy, setBusy] = useState(false)
+  const [pendingKey, setPendingKey] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const youtubeSearchEnabled = Boolean(
-    capabilities?.platforms.find((item) => item.platform === 'youtube')?.publicAccountDiscovery,
+    capabilities?.platforms.find((item) => item.platform === 'youtube')
+      ?.publicAccountDiscovery,
   )
 
   const creatorIds = creators.map((item) => item.id).join(',')
@@ -161,7 +176,8 @@ export function CreatorIntelPanel({
         rows.push({
           platform,
           url,
-          error: err instanceof CreatorIntelUrlError ? err.message : t.creators.bindFailed,
+          error:
+            err instanceof CreatorIntelUrlError ? err.message : t.creators.bindFailed,
         })
       }
     }
@@ -173,51 +189,263 @@ export function CreatorIntelPanel({
   const previewReady =
     bindPreview.length > 0 && bindPreview.every((row) => row.parsed && !row.error)
 
+  function jobStatusLabel(status: string) {
+    return t.creators.jobStatus[status as keyof typeof t.creators.jobStatus] ?? status
+  }
+
+  function latestJobForAccount(accountId: string) {
+    return jobs.find((job) => job.platformAccountId === accountId) ?? null
+  }
+
+  async function settleSyncJob(job: CreatorIntelSyncJob) {
+    if (!ACTIVE_SYNC_STATUSES.has(job.status)) return job
+    setMessage(t.creators.syncInProgress)
+    let latest = job
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      await wait(500)
+      const listed = await listCreatorSyncJobs(brandId)
+      setJobs(listed)
+      latest = listed.find((item) => item.id === job.id) ?? latest
+      if (!ACTIVE_SYNC_STATUSES.has(latest.status)) return latest
+    }
+    return latest
+  }
+
+  function syncResultMessage(job: CreatorIntelSyncJob) {
+    if (job.status === 'blocked') return t.creators.syncBlocked
+    if (job.status === 'succeeded') return t.creators.syncSucceeded
+    if (job.status === 'failed') {
+      return job.errorMessage
+        ? `${t.creators.syncFailedStatus} ${job.errorMessage}`
+        : t.creators.syncFailedStatus
+    }
+    if (ACTIVE_SYNC_STATUSES.has(job.status)) return t.creators.syncStillQueued
+    return t.creators.syncQueued
+  }
+
   if (!intelAvailable) {
     return (
-      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+      <section
+        id="creator-platform-accounts"
+        className="scroll-mt-4 rounded-[var(--radius)] border border-border bg-surface p-4"
+      >
         <h3 className="text-sm font-semibold text-foreground">{t.creators.intelTitle}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{t.creators.intelDexieNotice}</p>
+        {selectedCreator ? (
+          <p className="mt-2 text-sm text-success" role="status">
+            {t.creators.viewingAccounts.replace('{name}', selectedCreator.name)}
+          </p>
+        ) : null}
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t.creators.intelDexieNotice}
+        </p>
       </section>
     )
   }
 
-  async function run(action: () => Promise<void>, fallback: string) {
+  async function run(
+    action: () => Promise<void>,
+    fallback: string,
+    pending: string = t.creators.actionRunning,
+    key?: string,
+  ) {
     setBusy(true)
+    setPendingKey(key ?? pending)
     setError(null)
-    setMessage(null)
+    setMessage(pending)
     try {
       await action()
       await refreshIntel()
     } catch (err) {
+      setMessage(null)
       setError(err instanceof Error ? err.message : fallback)
     } finally {
       setBusy(false)
+      setPendingKey(null)
     }
   }
 
   return (
     <section className="space-y-4">
-      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.intelTitle}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{t.creators.intelHint}</p>
-        {capabilities ? (
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {capabilities.platforms.map((platform) => (
-              <li
-                key={platform.platform}
-                className="rounded border border-border/70 px-3 py-2 text-sm"
+      {busy || message || error ? (
+        <div
+          className="sticky top-2 z-20 rounded-[var(--radius)] border border-border bg-surface p-3 shadow-sm"
+          role="status"
+          aria-live="polite"
+        >
+          {message ? <p className="text-sm text-success">{message}</p> : null}
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
+        </div>
+      ) : null}
+
+      <section
+        id="creator-platform-accounts"
+        className="scroll-mt-4 rounded-[var(--radius)] border border-border bg-surface p-4"
+      >
+        <h3 className="text-sm font-semibold text-foreground">
+          {t.creators.accountsTitle}
+        </h3>
+        {selectedCreator ? (
+          <>
+            <p className="mt-1 text-sm text-success" role="status">
+              {t.creators.viewingAccounts.replace('{name}', selectedCreator.name)}
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">{t.creators.urlBindHint}</p>
+            <div className="mt-3 grid gap-2">
+              {PLATFORMS.map((platform) => (
+                <label key={platform} className="grid gap-1 text-sm">
+                  <span className="text-xs text-muted-foreground">
+                    {t.enums.platforms[platform]}
+                  </span>
+                  <input
+                    className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+                    placeholder={t.creators.platformUrlPlaceholder[platform]}
+                    value={platformUrls[platform]}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setPlatformUrls((current) => ({ ...current, [platform]: value }))
+                      setBindPreview([])
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={
+                  busy || PLATFORMS.every((platform) => !platformUrls[platform].trim())
+                }
+                onClick={previewPlatformUrls}
               >
-                <span className="font-medium">{t.enums.platforms[platform.platform]}</span>
-                <span className="ml-2 text-muted-foreground">
-                  {platform.publicAccountDiscovery
-                    ? t.creators.searchEnabled
-                    : t.creators.searchDisabled}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+                {t.creators.previewBind}
+              </Button>
+              <Button
+                disabled={busy || !previewReady}
+                onClick={() =>
+                  void run(
+                    async () => {
+                      for (const row of bindPreview) {
+                        if (!row.parsed) continue
+                        await bindCreatorPlatformAccount({
+                          creatorId: selectedCreator.id,
+                          brandId,
+                          url: row.url,
+                        })
+                      }
+                      setPlatformUrls({
+                        youtube: '',
+                        instagram: '',
+                        facebook: '',
+                        tiktok: '',
+                      })
+                      setBindPreview([])
+                      setMessage(t.creators.bound)
+                    },
+                    t.creators.bindFailed,
+                    t.creators.binding,
+                    'bind',
+                  )
+                }
+              >
+                {pendingKey === 'bind' ? t.creators.binding : t.creators.confirmBind}
+              </Button>
+            </div>
+            {bindPreview.length > 0 ? (
+              <ul className="mt-3 space-y-2">
+                <li className="text-xs text-muted-foreground">
+                  {t.creators.previewReady}
+                </li>
+                {bindPreview.map((row) => (
+                  <li
+                    key={row.platform}
+                    className="rounded border border-border/70 px-3 py-2 text-sm"
+                  >
+                    <div className="font-medium">{t.enums.platforms[row.platform]}</div>
+                    {row.parsed ? (
+                      <div className="text-xs text-muted-foreground">
+                        {row.parsed.handle ?? row.parsed.platformUserId} ·{' '}
+                        {row.parsed.profileUrl}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-danger">{row.error}</div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <ul className="mt-3 space-y-2">
+              {accounts.length === 0 ? (
+                <li className="text-sm text-muted-foreground">
+                  {t.creators.emptyAccounts}
+                </li>
+              ) : (
+                accounts.map((account) => {
+                  const latestJob = latestJobForAccount(account.id)
+                  const syncing = pendingKey === `sync:${account.id}`
+                  return (
+                    <li
+                      key={account.id}
+                      className="rounded border border-border/70 px-3 py-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">
+                          {t.enums.platforms[
+                            account.platform as keyof typeof t.enums.platforms
+                          ] ?? account.platform}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {account.displayName ??
+                            account.handle ??
+                            account.platformUserId}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {account.status === 'linked'
+                            ? t.creators.accountLinked
+                            : t.creators.accountUnlinked}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(
+                              async () => {
+                                const job = await enqueueCreatorSyncJob({
+                                  brandId,
+                                  platformAccountId: account.id,
+                                })
+                                const settled = await settleSyncJob(job)
+                                setSelectedJobId(settled.id)
+                                setMessage(syncResultMessage(settled))
+                              },
+                              t.creators.syncFailed,
+                              t.creators.syncInProgress,
+                              `sync:${account.id}`,
+                            )
+                          }
+                        >
+                          {syncing ? t.creators.syncing : t.creators.syncNow}
+                        </Button>
+                      </div>
+                      {syncing ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t.creators.syncInProgress}
+                        </p>
+                      ) : latestJob ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t.creators.syncHistory}: {jobStatusLabel(latestJob.status)}
+                          {latestJob.errorMessage ? ` · ${latestJob.errorMessage}` : ''}
+                        </p>
+                      ) : null}
+                    </li>
+                  )
+                })
+              )}
+            </ul>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">{t.creators.selectCreator}</p>
+        )}
       </section>
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
@@ -237,23 +465,40 @@ export function CreatorIntelPanel({
                 variant="outline"
                 disabled={busy || !configured}
                 onClick={() =>
-                  void run(async () => {
-                    const started = await startPlatformAuthorization({ provider, brandId })
-                    window.location.assign(started.authorizationUrl)
-                  }, t.creators.authFailed)
+                  void run(
+                    async () => {
+                      const started = await startPlatformAuthorization({
+                        provider,
+                        brandId,
+                      })
+                      window.location.assign(started.authorizationUrl)
+                    },
+                    t.creators.authFailed,
+                    t.creators.connecting,
+                    `connect:${provider}`,
+                  )
                 }
               >
-                {configured ? t.creators.authConnect[provider] : t.creators.authUnavailable[provider]}
+                {pendingKey === `connect:${provider}`
+                  ? t.creators.connecting
+                  : configured
+                    ? t.creators.authConnect[provider]
+                    : t.creators.authUnavailable[provider]}
               </Button>
             )
           })}
         </div>
         <ul className="mt-3 space-y-2">
           {connections.length === 0 ? (
-            <li className="text-sm text-muted-foreground">{t.creators.emptyConnections}</li>
+            <li className="text-sm text-muted-foreground">
+              {t.creators.emptyConnections}
+            </li>
           ) : (
             connections.map((connection) => (
-              <li key={connection.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <li
+                key={connection.id}
+                className="flex flex-wrap items-center gap-2 text-sm"
+              >
                 <span className="font-medium">{connection.provider}</span>
                 <span className="text-muted-foreground">{connection.status}</span>
                 {connection.status === 'active' ? (
@@ -263,29 +508,50 @@ export function CreatorIntelPanel({
                       variant="outline"
                       disabled={busy}
                       onClick={() =>
-                        void run(async () => {
-                          setActiveConnectionId(connection.id)
-                          setResources(
-                            await listAuthorizationResources({ connectionId: connection.id, brandId }),
-                          )
-                        }, t.creators.authFailed)
+                        void run(
+                          async () => {
+                            setActiveConnectionId(connection.id)
+                            setResources(
+                              await listAuthorizationResources({
+                                connectionId: connection.id,
+                                brandId,
+                              }),
+                            )
+                            setMessage(t.creators.resourcesListed)
+                          },
+                          t.creators.authFailed,
+                          t.creators.listingResources,
+                          `resources:${connection.id}`,
+                        )
                       }
                     >
-                      {t.creators.listResources}
+                      {pendingKey === `resources:${connection.id}`
+                        ? t.creators.listingResources
+                        : t.creators.listResources}
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={busy}
                       onClick={() =>
-                        void run(async () => {
-                          await revokePlatformAuthorization({ connectionId: connection.id, brandId })
-                          setResources([])
-                          setMessage(t.creators.authRevoked)
-                        }, t.creators.revokeFailed)
+                        void run(
+                          async () => {
+                            await revokePlatformAuthorization({
+                              connectionId: connection.id,
+                              brandId,
+                            })
+                            setResources([])
+                            setMessage(t.creators.authRevoked)
+                          },
+                          t.creators.revokeFailed,
+                          t.creators.revoking,
+                          `revoke:${connection.id}`,
+                        )
                       }
                     >
-                      {t.creators.revoke}
+                      {pendingKey === `revoke:${connection.id}`
+                        ? t.creators.revoking
+                        : t.creators.revoke}
                     </Button>
                   </>
                 ) : null}
@@ -301,26 +567,58 @@ export function CreatorIntelPanel({
                 className="flex flex-wrap items-center gap-2 text-sm"
               >
                 <span>
-                  {resource.displayName ?? resource.handle ?? resource.platformUserId} · {resource.platform}
+                  {resource.displayName ?? resource.handle ?? resource.platformUserId} ·{' '}
+                  {resource.platform}
                 </span>
                 <Button
                   size="sm"
                   disabled={busy || !activeConnectionId}
                   onClick={() =>
-                    void run(async () => {
-                      await bindAuthorizationResource({
-                        connectionId: activeConnectionId,
-                        brandId,
-                        creatorId: selectedCreator.id,
-                        platform: resource.platform,
-                        platformUserId: resource.platformUserId,
-                      })
-                      setMessage(t.creators.resourceBound)
-                    }, t.creators.bindFailed)
+                    void run(
+                      async () => {
+                        await bindAuthorizationResource({
+                          connectionId: activeConnectionId,
+                          brandId,
+                          creatorId: selectedCreator.id,
+                          platform: resource.platform,
+                          platformUserId: resource.platformUserId,
+                        })
+                        setMessage(t.creators.resourceBound)
+                      },
+                      t.creators.bindFailed,
+                      t.creators.binding,
+                      `bind-resource:${resource.platformUserId}`,
+                    )
                   }
                 >
-                  {t.creators.bindResource}
+                  {pendingKey === `bind-resource:${resource.platformUserId}`
+                    ? t.creators.binding
+                    : t.creators.bindResource}
                 </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.intelTitle}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t.creators.intelHint}</p>
+        {capabilities ? (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {capabilities.platforms.map((platform) => (
+              <li
+                key={platform.platform}
+                className="rounded border border-border/70 px-3 py-2 text-sm"
+              >
+                <span className="font-medium">
+                  {t.enums.platforms[platform.platform]}
+                </span>
+                <span className="ml-2 text-muted-foreground">
+                  {platform.publicAccountDiscovery
+                    ? t.creators.searchEnabled
+                    : t.creators.searchDisabled}
+                </span>
               </li>
             ))}
           </ul>
@@ -339,20 +637,27 @@ export function CreatorIntelPanel({
           <Button
             disabled={busy || !url.trim()}
             onClick={() =>
-              void run(async () => {
-                await importCreatorDiscoveryUrl({ brandId, url: url.trim() })
-                setUrl('')
-                setMessage(t.creators.imported)
-              }, t.creators.importFailed)
+              void run(
+                async () => {
+                  await importCreatorDiscoveryUrl({ brandId, url: url.trim() })
+                  setUrl('')
+                  setMessage(t.creators.imported)
+                },
+                t.creators.importFailed,
+                t.creators.importing,
+                'import',
+              )
             }
           >
-            {t.creators.importUrl}
+            {pendingKey === 'import' ? t.creators.importing : t.creators.importUrl}
           </Button>
         </div>
       </section>
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.youtubeSearch}</h3>
+        <h3 className="text-sm font-semibold text-foreground">
+          {t.creators.youtubeSearch}
+        </h3>
         <div className="mt-3 flex flex-wrap gap-2">
           <input
             className="min-w-[240px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
@@ -364,27 +669,36 @@ export function CreatorIntelPanel({
           <Button
             disabled={busy || !youtubeSearchEnabled || !query.trim()}
             onClick={() =>
-              void run(async () => {
-                await searchCreatorDiscovery({
-                  brandId,
-                  platform: 'youtube',
-                  query: query.trim(),
-                  pageSize: 10,
-                })
-                setMessage(t.creators.imported)
-              }, t.creators.searchFailed)
+              void run(
+                async () => {
+                  await searchCreatorDiscovery({
+                    brandId,
+                    platform: 'youtube',
+                    query: query.trim(),
+                    pageSize: 10,
+                  })
+                  setMessage(t.creators.imported)
+                },
+                t.creators.searchFailed,
+                t.creators.searching,
+                'search',
+              )
             }
           >
-            {t.creators.search}
+            {pendingKey === 'search' ? t.creators.searching : t.creators.search}
           </Button>
         </div>
         {!youtubeSearchEnabled ? (
-          <p className="mt-2 text-xs text-muted-foreground">{t.creators.searchUnavailable}</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t.creators.searchUnavailable}
+          </p>
         ) : null}
       </section>
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.candidatesTitle}</h3>
+        <h3 className="text-sm font-semibold text-foreground">
+          {t.creators.candidatesTitle}
+        </h3>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground" htmlFor="intel-accept-creator">
             {t.creators.bindCreator}
@@ -424,14 +738,20 @@ export function CreatorIntelPanel({
                 candidates.map((candidate) => (
                   <tr key={candidate.id} className="border-t border-border/70">
                     <td className="px-2 py-2">
-                      {t.enums.platforms[candidate.platform as keyof typeof t.enums.platforms] ??
-                        candidate.platform}
+                      {t.enums.platforms[
+                        candidate.platform as keyof typeof t.enums.platforms
+                      ] ?? candidate.platform}
                     </td>
                     <td className="px-2 py-2">
                       <div className="font-medium">
-                        {candidate.displayName ?? candidate.handle ?? candidate.platformUserId ?? '—'}
+                        {candidate.displayName ??
+                          candidate.handle ??
+                          candidate.platformUserId ??
+                          '—'}
                       </div>
-                      <div className="text-xs text-muted-foreground">{candidate.profileUrl}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {candidate.profileUrl}
+                      </div>
                     </td>
                     <td className="px-2 py-2 text-muted-foreground">
                       {candidate.status === 'pending'
@@ -447,31 +767,48 @@ export function CreatorIntelPanel({
                             size="sm"
                             disabled={busy || !acceptCreatorId}
                             onClick={() =>
-                              void run(async () => {
-                                await acceptCreatorDiscoveryCandidate({
-                                  id: candidate.id,
-                                  brandId,
-                                  creatorId: acceptCreatorId,
-                                })
-                                onSelectCreator(acceptCreatorId)
-                                setMessage(t.creators.accepted)
-                              }, t.creators.acceptFailed)
+                              void run(
+                                async () => {
+                                  await acceptCreatorDiscoveryCandidate({
+                                    id: candidate.id,
+                                    brandId,
+                                    creatorId: acceptCreatorId,
+                                  })
+                                  onSelectCreator(acceptCreatorId)
+                                  setMessage(t.creators.accepted)
+                                },
+                                t.creators.acceptFailed,
+                                t.creators.accepting,
+                                `accept:${candidate.id}`,
+                              )
                             }
                           >
-                            {t.creators.accept}
+                            {pendingKey === `accept:${candidate.id}`
+                              ? t.creators.accepting
+                              : t.creators.accept}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             disabled={busy}
                             onClick={() =>
-                              void run(async () => {
-                                await rejectCreatorDiscoveryCandidate({ id: candidate.id, brandId })
-                                setMessage(t.creators.rejected)
-                              }, t.creators.rejectFailed)
+                              void run(
+                                async () => {
+                                  await rejectCreatorDiscoveryCandidate({
+                                    id: candidate.id,
+                                    brandId,
+                                  })
+                                  setMessage(t.creators.rejected)
+                                },
+                                t.creators.rejectFailed,
+                                t.creators.rejecting,
+                                `reject:${candidate.id}`,
+                              )
                             }
                           >
-                            {t.creators.reject}
+                            {pendingKey === `reject:${candidate.id}`
+                              ? t.creators.rejecting
+                              : t.creators.reject}
                           </Button>
                         </div>
                       ) : (
@@ -487,127 +824,23 @@ export function CreatorIntelPanel({
       </section>
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.accountsTitle}</h3>
-        {selectedCreator ? (
-          <>
-            <p className="mt-1 text-xs text-muted-foreground">{selectedCreator.name}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{t.creators.urlBindHint}</p>
-            <div className="mt-3 grid gap-2">
-              {PLATFORMS.map((platform) => (
-                <label key={platform} className="grid gap-1 text-sm">
-                  <span className="text-xs text-muted-foreground">{t.enums.platforms[platform]}</span>
-                  <input
-                    className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-                    placeholder={t.creators.platformUrlPlaceholder[platform]}
-                    value={platformUrls[platform]}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      setPlatformUrls((current) => ({ ...current, [platform]: value }))
-                      setBindPreview([])
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                disabled={busy || PLATFORMS.every((platform) => !platformUrls[platform].trim())}
-                onClick={previewPlatformUrls}
-              >
-                {t.creators.previewBind}
-              </Button>
-              <Button
-                disabled={busy || !previewReady}
-                onClick={() =>
-                  void run(async () => {
-                    for (const row of bindPreview) {
-                      if (!row.parsed) continue
-                      await bindCreatorPlatformAccount({
-                        creatorId: selectedCreator.id,
-                        brandId,
-                        url: row.url,
-                      })
-                    }
-                    setPlatformUrls({ youtube: '', instagram: '', facebook: '', tiktok: '' })
-                    setBindPreview([])
-                    setMessage(t.creators.bound)
-                  }, t.creators.bindFailed)
-                }
-              >
-                {t.creators.confirmBind}
-              </Button>
-            </div>
-            {bindPreview.length > 0 ? (
-              <ul className="mt-3 space-y-2">
-                <li className="text-xs text-muted-foreground">{t.creators.previewReady}</li>
-                {bindPreview.map((row) => (
-                  <li key={row.platform} className="rounded border border-border/70 px-3 py-2 text-sm">
-                    <div className="font-medium">{t.enums.platforms[row.platform]}</div>
-                    {row.parsed ? (
-                      <div className="text-xs text-muted-foreground">
-                        {row.parsed.handle ?? row.parsed.platformUserId} · {row.parsed.profileUrl}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-danger">{row.error}</div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <ul className="mt-3 space-y-2">
-              {accounts.length === 0 ? (
-                <li className="text-sm text-muted-foreground">{t.creators.emptyAccounts}</li>
-              ) : (
-                accounts.map((account) => (
-                  <li key={account.id} className="rounded border border-border/70 px-3 py-2 text-sm">
-                    <span className="font-medium">
-                      {t.enums.platforms[account.platform as keyof typeof t.enums.platforms] ??
-                        account.platform}
-                    </span>
-                    <span className="ml-2 text-muted-foreground">
-                      {account.displayName ?? account.handle ?? account.platformUserId}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ml-2"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => {
-                          const job = await enqueueCreatorSyncJob({
-                            brandId,
-                            platformAccountId: account.id,
-                          })
-                          setMessage(
-                            job.status === 'blocked' ? t.creators.syncBlocked : t.creators.syncQueued,
-                          )
-                        }, t.creators.syncFailed)
-                      }
-                    >
-                      {t.creators.syncNow}
-                    </Button>
-                  </li>
-                ))
-              )}
-            </ul>
-          </>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">{t.creators.selectCreator}</p>
-        )}
-      </section>
-
-      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.syncHistory}</h3>
+        <h3 className="text-sm font-semibold text-foreground">
+          {t.creators.syncHistory}
+        </h3>
         <p className="mt-1 text-xs text-muted-foreground">{t.creators.syncHistoryHint}</p>
         {jobs.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">{t.creators.syncHistoryEmpty}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t.creators.syncHistoryEmpty}
+          </p>
         ) : (
           <ul className="mt-3 space-y-2">
             {jobs.map((job) => (
-              <li key={job.id} className="rounded border border-border/70 px-3 py-2 text-sm">
+              <li
+                key={job.id}
+                className="rounded border border-border/70 px-3 py-2 text-sm"
+              >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{job.status}</span>
+                  <span className="font-medium">{jobStatusLabel(job.status)}</span>
                   <span className="text-muted-foreground">
                     {job.platform ?? '—'} · {job.createdAt ?? '—'}
                   </span>
@@ -615,15 +848,28 @@ export function CreatorIntelPanel({
                     size="sm"
                     variant="outline"
                     disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        const nextLogs = await listCreatorSyncJobLogs({ jobId: job.id, brandId })
-                        setSelectedJobId(job.id)
-                        setLogs(nextLogs)
-                      }, t.creators.syncLogsFailed)
-                    }
+                    onClick={() => {
+                      setSelectedJobId(job.id)
+                      setLogs([])
+                      setLogsLoading(true)
+                      void run(
+                        async () => {
+                          const nextLogs = await listCreatorSyncJobLogs({
+                            jobId: job.id,
+                            brandId,
+                          })
+                          setLogs(nextLogs)
+                          setMessage(t.creators.logsLoaded)
+                        },
+                        t.creators.syncLogsFailed,
+                        t.creators.viewingLogs,
+                        `logs:${job.id}`,
+                      ).finally(() => setLogsLoading(false))
+                    }}
                   >
-                    {t.creators.viewLogs}
+                    {pendingKey === `logs:${job.id}`
+                      ? t.creators.viewingLogs
+                      : t.creators.viewLogs}
                   </Button>
                   {job.status === 'failed' || job.status === 'blocked' ? (
                     <Button
@@ -631,17 +877,25 @@ export function CreatorIntelPanel({
                       variant="outline"
                       disabled={busy}
                       onClick={() =>
-                        void run(async () => {
-                          const retried = await retryCreatorSyncJob({ jobId: job.id, brandId })
-                          setMessage(
-                            retried.status === 'blocked'
-                              ? t.creators.syncBlocked
-                              : t.creators.syncQueued,
-                          )
-                        }, t.creators.syncFailed)
+                        void run(
+                          async () => {
+                            const retried = await retryCreatorSyncJob({
+                              jobId: job.id,
+                              brandId,
+                            })
+                            const settled = await settleSyncJob(retried)
+                            setSelectedJobId(settled.id)
+                            setMessage(syncResultMessage(settled))
+                          },
+                          t.creators.syncFailed,
+                          t.creators.syncInProgress,
+                          `retry:${job.id}`,
+                        )
                       }
                     >
-                      {t.creators.retrySync}
+                      {pendingKey === `retry:${job.id}`
+                        ? t.creators.retrying
+                        : t.creators.retrySync}
                     </Button>
                   ) : null}
                 </div>
@@ -650,7 +904,9 @@ export function CreatorIntelPanel({
                 ) : null}
                 {selectedJobId === job.id ? (
                   <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-                    {logs.length === 0 ? (
+                    {logsLoading ? (
+                      <li>{t.creators.viewingLogs}</li>
+                    ) : logs.length === 0 ? (
                       <li>{t.creators.syncLogsEmpty}</li>
                     ) : (
                       logs.map((log) => (
@@ -669,26 +925,33 @@ export function CreatorIntelPanel({
       </section>
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">{t.creators.contentLibrary}</h3>
+        <h3 className="text-sm font-semibold text-foreground">
+          {t.creators.contentLibrary}
+        </h3>
         {contents.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">{t.creators.contentLibraryEmpty}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t.creators.contentLibraryEmpty}
+          </p>
         ) : (
           <ul className="mt-3 space-y-2">
             {contents.map((content) => (
-              <li key={content.id} className="rounded border border-border/70 px-3 py-2 text-sm">
-                <div className="font-medium">{content.title ?? content.permalink ?? content.id}</div>
+              <li
+                key={content.id}
+                className="rounded border border-border/70 px-3 py-2 text-sm"
+              >
+                <div className="font-medium">
+                  {content.title ?? content.permalink ?? content.id}
+                </div>
                 <div className="text-xs text-muted-foreground">
-                  {t.creators.columns.platform}: {content.platform} · {t.analytics.rank.views}:{' '}
-                  {content.views ?? '—'} · {t.analytics.rank.engagements}: {content.likes ?? '—'}
+                  {t.creators.columns.platform}: {content.platform} ·{' '}
+                  {t.analytics.rank.views}: {content.views ?? '—'} ·{' '}
+                  {t.analytics.rank.engagements}: {content.likes ?? '—'}
                 </div>
               </li>
             ))}
           </ul>
         )}
       </section>
-
-      {message && <p className="text-sm text-success">{message}</p>}
-      {error && <p className="text-sm text-danger">{error}</p>}
     </section>
   )
 }
