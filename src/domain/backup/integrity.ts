@@ -1,7 +1,8 @@
-import type {
-  AnyWorkspaceBackup,
-  BackupCounts,
-  WorkspaceBackup,
+import {
+  backupPayloadHasCreatorIntel,
+  type AnyWorkspaceBackup,
+  type BackupCounts,
+  type WorkspaceBackup,
 } from '@/domain/schemas/entities'
 
 /** Keep in sync with package.json version until the app has a release version source. */
@@ -75,4 +76,13 @@ export function isLegacyBackup(
   backup: AnyWorkspaceBackup,
 ): backup is Extract<AnyWorkspaceBackup, { schemaVersion: 1 }> {
   return backup.schemaVersion === 1
+}
+
+export const CREATOR_INTEL_BACKUP_UNSUPPORTED =
+  'JSON backup v2 cannot restore Creator Intelligence tables or tokens'
+
+export function assertPlannerOnlyBackup(input: unknown): void {
+  if (backupPayloadHasCreatorIntel(input)) {
+    throw new Error(CREATOR_INTEL_BACKUP_UNSUPPORTED)
+  }
 }

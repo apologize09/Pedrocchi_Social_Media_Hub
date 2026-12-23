@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  assertPlannerOnlyBackup,
   canonicalBackupJson,
   computeBackupChecksum,
   countsMatch,
   countBackupRecords,
+  CREATOR_INTEL_BACKUP_UNSUPPORTED,
 } from '@/domain/backup/integrity'
 import { nowIso } from '@/domain/ids'
 import type { WorkspaceBackup } from '@/domain/schemas/entities'
@@ -68,5 +70,15 @@ describe('backup integrity', () => {
     expect(first).toMatch(/^[a-f0-9]{64}$/)
     expect(second).toBe(first)
     expect(canonicalBackupJson(backup)).toContain('"schemaVersion":2')
+  })
+
+  it('rejects backup payloads that include Creator Intelligence tables', () => {
+    expect(() =>
+      assertPlannerOnlyBackup({
+        ...unsignedBackup(),
+        checksum: 'a'.repeat(64),
+        creatorPlatformAccounts: [],
+      }),
+    ).toThrow(CREATOR_INTEL_BACKUP_UNSUPPORTED)
   })
 })

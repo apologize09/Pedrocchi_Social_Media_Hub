@@ -1,5 +1,6 @@
 import type { BackupRepository } from '@/application/ports'
-import type { BackupRecords } from '@/domain/schemas/entities'
+import { CREATOR_INTEL_BACKUP_UNSUPPORTED } from '@/domain/backup/integrity'
+import { backupPayloadHasCreatorIntel, type BackupRecords } from '@/domain/schemas/entities'
 import type { PedrocchiDatabase } from '@/infrastructure/database/db'
 
 export function createDexieBackupRepository(db: PedrocchiDatabase): BackupRepository {
@@ -37,7 +38,18 @@ export function createDexieBackupRepository(db: PedrocchiDatabase): BackupReposi
       }
     },
 
+    async snapshotCreatorIntel() {
+      return null
+    },
+
+    async restoreCreatorIntelSnapshot() {
+      return
+    },
+
     async restoreBackup(backup) {
+      if (backupPayloadHasCreatorIntel(backup)) {
+        throw new Error(CREATOR_INTEL_BACKUP_UNSUPPORTED)
+      }
       await db.transaction(
         'rw',
         [

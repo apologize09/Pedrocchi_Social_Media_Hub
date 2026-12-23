@@ -1,5 +1,6 @@
 import type {
   AppRepositories,
+  CreatorIntelBackupSnapshot,
   PaginatedResult,
   PostListQuery,
 } from '@/application/ports'
@@ -216,6 +217,13 @@ export function createHttpRepositories(): AppRepositories {
         await api('/api/backup/restore', {
           method: 'POST',
           body: JSON.stringify(backup),
+        })
+      },
+      snapshotCreatorIntel: () => api<CreatorIntelBackupSnapshot | null>('/api/backup/intel-snapshot'),
+      restoreCreatorIntelSnapshot: async (snapshot) => {
+        await api('/api/backup/intel-restore', {
+          method: 'POST',
+          body: JSON.stringify(snapshot),
         })
       },
       previewBackup: (backup) => ({

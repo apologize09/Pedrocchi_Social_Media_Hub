@@ -1,6 +1,10 @@
-import type { AppRepositories } from '@/application/ports'
+import type { AppRepositories, CreatorIntelWritePort } from '@/application/ports'
 import { createHttpRepositories } from '@/infrastructure/repositories/createHttpRepositories'
 import { createLocalRepositories } from '@/infrastructure/repositories/createLocalRepositories'
+import {
+  CREATOR_INTEL_DEXIE_ERROR,
+  createDexieCreatorIntelRepository,
+} from '@/infrastructure/repositories/dexieCreatorIntelRepository'
 import { getDatabase } from '@/infrastructure/database/db'
 
 export type DataBackend = 'dexie' | 'api'
@@ -46,6 +50,27 @@ export async function initRepositories(): Promise<void> {
 
 export function getDataBackend(): DataBackend {
   return dataBackend
+}
+
+export function isCreatorIntelAvailable(): boolean {
+  return dataBackend === 'api'
+}
+
+export function getCreatorIntelWritePort(): CreatorIntelWritePort {
+  if (dataBackend !== 'api') {
+    return createDexieCreatorIntelRepository()
+  }
+  return {
+    async createPlatformAccount() {
+      throw new Error('Creator intelligence account writes land in a later phase.')
+    },
+  }
+}
+
+export function assertCreatorIntelWritable(): void {
+  if (dataBackend !== 'api') {
+    throw new Error(CREATOR_INTEL_DEXIE_ERROR)
+  }
 }
 
 /**
