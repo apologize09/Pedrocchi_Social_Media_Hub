@@ -126,7 +126,7 @@ npm run format:check
 - [`docs/ANALYTICS_METRICS.md`](docs/ANALYTICS_METRICS.md) — metric definitions and calculation rules.
 - [`docs/AI_INSIGHTS_REPORTS.md`](docs/AI_INSIGHTS_REPORTS.md) — insight schema and report design.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — staged delivery plan (V1 baseline).
-- [`docs/QA_ACCEPTANCE.md`](docs/QA_ACCEPTANCE.md) — V1 test strategy and Phase 0–6 status.
+- [`docs/QA_ACCEPTANCE.md`](docs/QA_ACCEPTANCE.md) — V1 test strategy, current checkbox status, and remaining gaps.
 - [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) — business decisions still requiring confirmation.
 - [`docs/ADR/`](docs/ADR/) — architecture decision records.
 

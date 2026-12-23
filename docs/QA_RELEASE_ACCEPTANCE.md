@@ -1,5 +1,7 @@
 # QA and Release Acceptance
 
+This file is the V1.5 / V2 / V3 test matrix. Current V1.0 / V1.5 implementation status and remaining gaps are recorded in `QA_ACCEPTANCE.md`. Items listed here are required tests, not completed checkboxes.
+
 ## V1.5 import/export
 Test valid/malformed headers, missing fields, invalid enums/dates, blank/null, negative metrics, duplicates by ID/URL, similar titles, each duplicate strategy, filtered/all exports, UTF-8, formula injection, large files and cancellation.
 
