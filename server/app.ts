@@ -22,6 +22,7 @@ import { createCreatorIntelAnalyticsService } from './creatorIntelAnalytics.ts'
 import { createCreatorIntelInsightsService } from './creatorIntelInsights.ts'
 import { createCreatorIntelCapabilitiesPort } from './creatorIntelCapabilities.ts'
 import { createPlatformAuthService } from './platformAuth.ts'
+import { readPlatformOauthSettings, savePlatformOauthSettings } from './platformOauthSettings.ts'
 import { createSyncJobService } from './sync/jobRunner.ts'
 import { serverEnv } from './env.ts'
 import { ApiError, ok, sendError } from './http.ts'
@@ -63,6 +64,7 @@ export async function buildServer() {
       request.url.startsWith('/api/creator-intel') ||
       request.url.startsWith('/api/creator-discovery') ||
       request.url.startsWith('/api/platform-authorizations') ||
+      request.url.startsWith('/api/platform-oauth') ||
       request.url.startsWith('/api/creator-sync') ||
       /\/api\/creators\/[^/]+\/accounts/.test(request.url) ||
       /\/api\/creators\/[^/]+\/contents/.test(request.url) ||
@@ -88,6 +90,28 @@ export async function buildServer() {
   )
 
   app.get('/api/platforms', async () => ok(PLATFORMS))
+
+  app.get('/api/platform-oauth/settings', async () => ok(readPlatformOauthSettings()))
+
+  app.put('/api/platform-oauth/settings', async (request) => {
+    const body = z
+      .object({
+        youtubeApiKey: z.string().optional(),
+        googleClientId: z.string().optional(),
+        googleClientSecret: z.string().optional(),
+        metaClientId: z.string().optional(),
+        metaClientSecret: z.string().optional(),
+        tiktokClientId: z.string().optional(),
+        tiktokClientSecret: z.string().optional(),
+        tokenEncryptionKey: z.string().optional(),
+        generateVaultKey: z.boolean().optional(),
+        confirmRotateVault: z.boolean().optional(),
+        oauthRedirectUri: z.string().optional(),
+        oauthSuccessRedirect: z.string().optional(),
+      })
+      .parse(request.body)
+    return ok(savePlatformOauthSettings(body))
+  })
 
   app.get('/api/creator-intel/capabilities', async (request) => {
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)

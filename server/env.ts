@@ -4,9 +4,25 @@ import { fileURLToPath } from 'node:url'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-function loadDotEnv() {
-  const envPath = path.join(rootDir, '.env')
-  if (!existsSync(envPath)) return
+export const PLATFORM_OAUTH_ENV_KEYS = [
+  'YOUTUBE_API_KEY',
+  'GOOGLE_OAUTH_CLIENT_ID',
+  'GOOGLE_OAUTH_CLIENT_SECRET',
+  'META_OAUTH_CLIENT_ID',
+  'META_OAUTH_CLIENT_SECRET',
+  'TIKTOK_OAUTH_CLIENT_ID',
+  'TIKTOK_OAUTH_CLIENT_SECRET',
+  'TOKEN_ENCRYPTION_KEY',
+  'TOKEN_ENCRYPTION_KEY_ID',
+  'OAUTH_REDIRECT_URI',
+  'OAUTH_SUCCESS_REDIRECT',
+] as const
+
+export type PlatformOauthEnvKey = (typeof PLATFORM_OAUTH_ENV_KEYS)[number]
+
+function parseEnvFile(envPath: string): Record<string, string> {
+  const parsed: Record<string, string> = {}
+  if (!existsSync(envPath)) return parsed
   for (const rawLine of readFileSync(envPath, 'utf8').split('\n')) {
     const line = rawLine.trim()
     if (!line || line.startsWith('#')) continue
@@ -14,11 +30,31 @@ function loadDotEnv() {
     if (separator <= 0) continue
     const key = line.slice(0, separator).trim()
     const value = line.slice(separator + 1).trim().replace(/^['"]|['"]$/g, '')
+    parsed[key] = value
+  }
+  return parsed
+}
+
+function loadDotEnv() {
+  const parsed = parseEnvFile(path.join(rootDir, '.env'))
+  for (const [key, value] of Object.entries(parsed)) {
     if (process.env[key] === undefined) process.env[key] = value
+  }
+
+  const overlayPath = process.env.PLATFORM_OAUTH_ENV_PATH?.trim()
+  if (!overlayPath) return
+  const overlay = parseEnvFile(overlayPath)
+  for (const key of PLATFORM_OAUTH_ENV_KEYS) {
+    if (overlay[key] !== undefined) process.env[key] = overlay[key]
   }
 }
 
 loadDotEnv()
+
+export function platformOauthEnvPath(): string {
+  const override = process.env.PLATFORM_OAUTH_ENV_PATH?.trim()
+  return override || path.join(rootDir, '.env')
+}
 
 export const serverEnv = {
   rootDir,

@@ -420,6 +420,47 @@ export async function bindCreatorPlatformAccount(input: {
   })
 }
 
+export interface PlatformOauthProviderStatus {
+  clientId: string | null
+  secretConfigured: boolean
+  configured: boolean
+}
+
+export interface PlatformOauthSettingsStatus {
+  vaultConfigured: boolean
+  vaultKeyId: string | null
+  youtubeApiKeyConfigured: boolean
+  google: PlatformOauthProviderStatus
+  meta: PlatformOauthProviderStatus
+  tiktok: PlatformOauthProviderStatus
+  oauthRedirectUri: string
+  oauthSuccessRedirect: string
+}
+
+export async function fetchPlatformOauthSettings() {
+  return api<PlatformOauthSettingsStatus>('/api/platform-oauth/settings')
+}
+
+export async function savePlatformOauthSettings(input: {
+  youtubeApiKey?: string
+  googleClientId?: string
+  googleClientSecret?: string
+  metaClientId?: string
+  metaClientSecret?: string
+  tiktokClientId?: string
+  tiktokClientSecret?: string
+  tokenEncryptionKey?: string
+  generateVaultKey?: boolean
+  confirmRotateVault?: boolean
+  oauthRedirectUri?: string
+  oauthSuccessRedirect?: string
+}) {
+  return api<PlatformOauthSettingsStatus>('/api/platform-oauth/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
+}
+
 export async function startPlatformAuthorization(input: { provider: string; brandId: string }) {
   return api<{ connectionId: string; authorizationUrl: string }>(
     `/api/platform-authorizations/${input.provider}/start`,

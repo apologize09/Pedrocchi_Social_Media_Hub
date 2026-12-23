@@ -23,6 +23,8 @@ import {
 } from '@/hooks/useWorkspaceBootstrap'
 import { useLocale } from '@/i18n/useLocale'
 
+import { PlatformOauthSettingsPanel } from '../components/PlatformOauthSettingsPanel'
+
 function formatCounts(counts: BackupCounts): string {
   return `posts ${counts.posts}, metrics ${counts.metricSnapshots}, creators ${counts.creators}, campaigns ${counts.campaigns}`
 }
@@ -254,6 +256,8 @@ export function SettingsPage() {
           </div>
         )}
       </div>
+
+      <PlatformOauthSettingsPanel />
 
       <div className="rounded-[var(--radius)] border border-border bg-surface p-5">
         <h3 className="text-sm font-semibold text-foreground">{t.settings.demoSection}</h3>
