@@ -97,6 +97,11 @@ export function resetLocalRepositories(): void {
   dataBackend = 'dexie'
 }
 
+/** Test helper: mark intelligence APIs available without replacing Dexie adapters. */
+export function setCreatorIntelAvailableForTests(available: boolean): void {
+  dataBackend = available ? 'api' : 'dexie'
+}
+
 /** @deprecated Prefer getLocalRepositories() for freshness after resets. */
 export const localRepositories = new Proxy({} as AppRepositories, {
   get(_target, prop, receiver) {

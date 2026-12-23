@@ -1,0 +1,357 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { isCreatorIntelAvailable } from '@/app/services'
+import { Button } from '@/components/ui/button'
+import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/types'
+import type { Creator } from '@/domain/entities'
+import {
+  acceptCreatorDiscoveryCandidate,
+  bindCreatorPlatformAccount,
+  fetchCreatorIntelCapabilities,
+  importCreatorDiscoveryUrl,
+  listCreatorDiscoveryCandidates,
+  listCreatorPlatformAccounts,
+  rejectCreatorDiscoveryCandidate,
+  searchCreatorDiscovery,
+  type CreatorIntelAccount,
+  type CreatorIntelCandidate,
+} from '@/infrastructure/repositories/createHttpRepositories'
+import { useLocale } from '@/i18n/useLocale'
+
+interface CreatorIntelPanelProps {
+  brandId: string
+  creators: Creator[]
+  selectedCreatorId: string | null
+  onSelectCreator: (creatorId: string | null) => void
+  onCountsChange?: (counts: { candidateCount: number; accountsByCreator: Record<string, number> }) => void
+}
+
+export function CreatorIntelPanel({
+  brandId,
+  creators,
+  selectedCreatorId,
+  onSelectCreator,
+  onCountsChange,
+}: CreatorIntelPanelProps) {
+  const { t } = useLocale()
+  const intelAvailable = isCreatorIntelAvailable()
+  const [capabilities, setCapabilities] = useState<CreatorIntelCapabilitiesResponse | null>(null)
+  const [candidates, setCandidates] = useState<CreatorIntelCandidate[]>([])
+  const [accounts, setAccounts] = useState<CreatorIntelAccount[]>([])
+  const [url, setUrl] = useState('')
+  const [query, setQuery] = useState('')
+  const [bindUrl, setBindUrl] = useState('')
+  const [acceptCreatorId, setAcceptCreatorId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const youtubeSearchEnabled = Boolean(
+    capabilities?.platforms.find((item) => item.platform === 'youtube')?.publicAccountDiscovery,
+  )
+
+  const creatorIds = creators.map((item) => item.id).join(',')
+
+  const refreshIntel = useCallback(async () => {
+    const [nextCapabilities, listed] = await Promise.all([
+      fetchCreatorIntelCapabilities(brandId),
+      listCreatorDiscoveryCandidates({ brandId, pageSize: 50 }),
+    ])
+    setCapabilities(nextCapabilities)
+    setCandidates(listed.items)
+
+    const accountsByCreator: Record<string, number> = {}
+    const ids = creatorIds ? creatorIds.split(',') : []
+    await Promise.all(
+      ids.map(async (creatorId) => {
+        const rows = await listCreatorPlatformAccounts({ creatorId, brandId })
+        accountsByCreator[creatorId] = rows.length
+        if (creatorId === selectedCreatorId) setAccounts(rows)
+      }),
+    )
+    if (!selectedCreatorId) setAccounts([])
+    onCountsChange?.({ candidateCount: listed.total, accountsByCreator })
+  }, [brandId, creatorIds, onCountsChange, selectedCreatorId])
+
+  useEffect(() => {
+    if (!intelAvailable) return
+    // Intel lists load from the local API after the directory is ready.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional data bootstrap
+    void refreshIntel().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : t.creators.importFailed)
+    })
+  }, [intelAvailable, refreshIntel, t.creators.importFailed, creatorIds])
+
+  const selectedCreator = useMemo(
+    () => creators.find((item) => item.id === selectedCreatorId) ?? null,
+    [creators, selectedCreatorId],
+  )
+
+  if (!intelAvailable) {
+    return (
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.intelTitle}</h3>
+        <p className="mt-2 text-sm text-muted-foreground">{t.creators.intelDexieNotice}</p>
+      </section>
+    )
+  }
+
+  async function run(action: () => Promise<void>, fallback: string) {
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      await action()
+      await refreshIntel()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : fallback)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="space-y-4">
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.intelTitle}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t.creators.intelHint}</p>
+        {capabilities ? (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {capabilities.platforms.map((platform) => (
+              <li
+                key={platform.platform}
+                className="rounded border border-border/70 px-3 py-2 text-sm"
+              >
+                <span className="font-medium">{t.enums.platforms[platform.platform]}</span>
+                <span className="ml-2 text-muted-foreground">
+                  {platform.publicAccountDiscovery
+                    ? t.creators.searchEnabled
+                    : t.creators.searchDisabled}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.urlImport}</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input
+            className="min-w-[240px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+            placeholder={t.creators.urlPlaceholder}
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+          />
+          <Button
+            disabled={busy || !url.trim()}
+            onClick={() =>
+              void run(async () => {
+                await importCreatorDiscoveryUrl({ brandId, url: url.trim() })
+                setUrl('')
+                setMessage(t.creators.imported)
+              }, t.creators.importFailed)
+            }
+          >
+            {t.creators.importUrl}
+          </Button>
+        </div>
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.youtubeSearch}</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input
+            className="min-w-[240px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+            placeholder={t.creators.searchPlaceholder}
+            value={query}
+            disabled={!youtubeSearchEnabled}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Button
+            disabled={busy || !youtubeSearchEnabled || !query.trim()}
+            onClick={() =>
+              void run(async () => {
+                await searchCreatorDiscovery({
+                  brandId,
+                  platform: 'youtube',
+                  query: query.trim(),
+                  pageSize: 10,
+                })
+                setMessage(t.creators.imported)
+              }, t.creators.searchFailed)
+            }
+          >
+            {t.creators.search}
+          </Button>
+        </div>
+        {!youtubeSearchEnabled ? (
+          <p className="mt-2 text-xs text-muted-foreground">{t.creators.searchUnavailable}</p>
+        ) : null}
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.candidatesTitle}</h3>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="text-xs text-muted-foreground" htmlFor="intel-accept-creator">
+            {t.creators.bindCreator}
+          </label>
+          <select
+            id="intel-accept-creator"
+            className="rounded border border-border bg-background px-2 py-1.5 text-sm"
+            value={acceptCreatorId}
+            onChange={(event) => setAcceptCreatorId(event.target.value)}
+          >
+            <option value="">{t.creators.selectCreator}</option>
+            {creators.map((creator) => (
+              <option key={creator.id} value={creator.id}>
+                {creator.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-3 overflow-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-surface-muted/70 text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="px-2 py-2">{t.creators.columns.platform}</th>
+                <th className="px-2 py-2">{t.creators.columns.name}</th>
+                <th className="px-2 py-2">{t.creators.columns.updated}</th>
+                <th className="px-2 py-2">{t.creators.columns.actions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {candidates.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-2 py-4 text-muted-foreground">
+                    {t.creators.emptyCandidates}
+                  </td>
+                </tr>
+              ) : (
+                candidates.map((candidate) => (
+                  <tr key={candidate.id} className="border-t border-border/70">
+                    <td className="px-2 py-2">
+                      {t.enums.platforms[candidate.platform as keyof typeof t.enums.platforms] ??
+                        candidate.platform}
+                    </td>
+                    <td className="px-2 py-2">
+                      <div className="font-medium">
+                        {candidate.displayName ?? candidate.handle ?? candidate.platformUserId ?? '—'}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{candidate.profileUrl}</div>
+                    </td>
+                    <td className="px-2 py-2 text-muted-foreground">
+                      {candidate.status === 'pending'
+                        ? t.creators.pending
+                        : candidate.status === 'accepted'
+                          ? t.creators.statusAccepted
+                          : t.creators.statusRejected}
+                    </td>
+                    <td className="px-2 py-2">
+                      {candidate.status === 'pending' ? (
+                        <div className="flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            disabled={busy || !acceptCreatorId}
+                            onClick={() =>
+                              void run(async () => {
+                                await acceptCreatorDiscoveryCandidate({
+                                  id: candidate.id,
+                                  brandId,
+                                  creatorId: acceptCreatorId,
+                                })
+                                onSelectCreator(acceptCreatorId)
+                                setMessage(t.creators.accepted)
+                              }, t.creators.acceptFailed)
+                            }
+                          >
+                            {t.creators.accept}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                await rejectCreatorDiscoveryCandidate({ id: candidate.id, brandId })
+                                setMessage(t.creators.rejected)
+                              }, t.creators.rejectFailed)
+                            }
+                          >
+                            {t.creators.reject}
+                          </Button>
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.accountsTitle}</h3>
+        {selectedCreator ? (
+          <>
+            <p className="mt-1 text-xs text-muted-foreground">{selectedCreator.name}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                className="min-w-[240px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+                placeholder={t.creators.urlPlaceholder}
+                value={bindUrl}
+                onChange={(event) => setBindUrl(event.target.value)}
+              />
+              <Button
+                disabled={busy || !bindUrl.trim()}
+                onClick={() =>
+                  void run(async () => {
+                    await bindCreatorPlatformAccount({
+                      creatorId: selectedCreator.id,
+                      brandId,
+                      url: bindUrl.trim(),
+                    })
+                    setBindUrl('')
+                    setMessage(t.creators.bound)
+                  }, t.creators.bindFailed)
+                }
+              >
+                {t.creators.bindUrl}
+              </Button>
+            </div>
+            <ul className="mt-3 space-y-2">
+              {accounts.length === 0 ? (
+                <li className="text-sm text-muted-foreground">{t.creators.emptyAccounts}</li>
+              ) : (
+                accounts.map((account) => (
+                  <li key={account.id} className="rounded border border-border/70 px-3 py-2 text-sm">
+                    <span className="font-medium">
+                      {t.enums.platforms[account.platform as keyof typeof t.enums.platforms] ??
+                        account.platform}
+                    </span>
+                    <span className="ml-2 text-muted-foreground">
+                      {account.displayName ?? account.handle ?? account.platformUserId}
+                    </span>
+                  </li>
+                ))
+              )}
+            </ul>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">{t.creators.selectCreator}</p>
+        )}
+      </section>
+
+      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.creators.contentLibrary}</h3>
+        <p className="mt-2 text-sm text-muted-foreground">{t.creators.contentLibraryEmpty}</p>
+      </section>
+
+      {message && <p className="text-sm text-success">{message}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </section>
+  )
+}

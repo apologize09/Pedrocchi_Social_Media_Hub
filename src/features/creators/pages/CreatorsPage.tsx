@@ -7,6 +7,7 @@ import type { Creator } from '@/domain/entities'
 import { createId, nowIso } from '@/domain/ids'
 import { AnalyticsFilterBar } from '@/features/analytics/components/AnalyticsFilterBar'
 import { formatMetric, formatPercent } from '@/features/analytics/components/format'
+import { CreatorIntelPanel } from '@/features/creators/components/CreatorIntelPanel'
 import { useAnalyticsWorkspaceData } from '@/hooks/useAnalyticsWorkspaceData'
 import { useLocale } from '@/i18n/useLocale'
 
@@ -19,6 +20,11 @@ export function CreatorsPage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null)
+  const [intelCounts, setIntelCounts] = useState<{
+    candidateCount: number
+    accountsByCreator: Record<string, number>
+  }>({ candidateCount: 0, accountsByCreator: {} })
 
   function resetForm() {
     setName('')
@@ -148,12 +154,16 @@ export function CreatorsPage() {
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.creators.directory}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t.creators.columns.candidates}: {intelCounts.candidateCount}
+        </p>
         <div className="mt-3 overflow-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-surface-muted/70 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-2 py-2">{t.creators.columns.name}</th>
                 <th className="px-2 py-2">{t.creators.columns.role}</th>
+                <th className="px-2 py-2">{t.creators.columns.accounts}</th>
                 <th className="px-2 py-2">{t.creators.columns.updated}</th>
                 <th className="px-2 py-2">{t.creators.columns.actions}</th>
               </tr>
@@ -161,7 +171,7 @@ export function CreatorsPage() {
             <tbody>
               {data.creators.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-2 py-4 text-muted-foreground">
+                  <td colSpan={5} className="px-2 py-4 text-muted-foreground">
                     {t.creators.emptyDirectory}
                   </td>
                 </tr>
@@ -171,6 +181,9 @@ export function CreatorsPage() {
                     <td className="px-2 py-2 font-medium">{creator.name}</td>
                     <td className="px-2 py-2 text-muted-foreground">
                       {creator.roleLabel ?? '—'}
+                    </td>
+                    <td className="px-2 py-2 tabular-nums">
+                      {intelCounts.accountsByCreator[creator.id] ?? 0}
                     </td>
                     <td className="px-2 py-2 tabular-nums text-muted-foreground">
                       {new Date(creator.updatedAt).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en')}
@@ -184,6 +197,14 @@ export function CreatorsPage() {
                           onClick={() => startEdit(creator)}
                         >
                           {t.creators.edit}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => setSelectedCreatorId(creator.id)}
+                        >
+                          {t.creators.viewAccounts}
                         </Button>
                         <Button
                           size="sm"
@@ -203,6 +224,16 @@ export function CreatorsPage() {
           </table>
         </div>
       </section>
+
+      {data.brandId ? (
+        <CreatorIntelPanel
+          brandId={data.brandId}
+          creators={data.creators}
+          selectedCreatorId={selectedCreatorId}
+          onSelectCreator={setSelectedCreatorId}
+          onCountsChange={setIntelCounts}
+        />
+      ) : null}
 
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.creators.ranking}</h3>

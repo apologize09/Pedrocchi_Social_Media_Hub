@@ -14,6 +14,7 @@ import type {
   Tag,
   Workspace,
 } from '@/domain/entities'
+import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/types'
 import type { BackupRecords } from '@/domain/schemas/entities'
 
 interface ApiSuccess<T> {
@@ -237,6 +238,129 @@ export function createHttpRepositories(): AppRepositories {
       }),
     },
   }
+}
+
+export interface CreatorIntelCandidate {
+  id: string
+  workspaceId: string
+  brandId: string
+  platform: string
+  platformUserId: string | null
+  dedupeKey: string
+  handle: string | null
+  displayName: string | null
+  profileUrl: string | null
+  source: string
+  query: string | null
+  status: string
+  matchedCreatorId: string | null
+  createdAt: string
+  updatedAt: string
+  decidedAt: string | null
+}
+
+export interface CreatorIntelAccount {
+  id: string
+  workspaceId: string
+  brandId: string
+  creatorId: string
+  platform: string
+  platformUserId: string
+  handle: string | null
+  displayName: string | null
+  profileUrl: string | null
+  resourceType: string
+  status: string
+  discoverySource: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreatorIntelSearchResult {
+  items: CreatorIntelCandidate[]
+  nextCursor: string | null
+  pageSize: number
+  query: string
+  platform: string
+}
+
+export async function fetchCreatorIntelCapabilities(brandId: string) {
+  return api<CreatorIntelCapabilitiesResponse>(
+    `/api/creator-intel/capabilities${queryString({ brandId })}`,
+  )
+}
+
+export async function importCreatorDiscoveryUrl(input: {
+  brandId: string
+  url: string
+  platform?: string
+}) {
+  return api<CreatorIntelCandidate>('/api/creator-discovery/import-url', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function searchCreatorDiscovery(input: {
+  brandId: string
+  platform: string
+  query: string
+  cursor?: string
+  pageSize?: number
+}) {
+  return api<CreatorIntelSearchResult>('/api/creator-discovery/search', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function listCreatorDiscoveryCandidates(input: {
+  brandId: string
+  status?: string
+  page?: number
+  pageSize?: number
+}) {
+  return api<{ items: CreatorIntelCandidate[]; total: number; page: number; pageSize: number }>(
+    `/api/creator-discovery/candidates${queryString(input)}`,
+  )
+}
+
+export async function acceptCreatorDiscoveryCandidate(input: {
+  id: string
+  brandId: string
+  creatorId: string
+}) {
+  return api<{ candidate: CreatorIntelCandidate; account: CreatorIntelAccount }>(
+    `/api/creator-discovery/candidates/${input.id}/accept`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ brandId: input.brandId, creatorId: input.creatorId }),
+    },
+  )
+}
+
+export async function rejectCreatorDiscoveryCandidate(input: { id: string; brandId: string }) {
+  return api<CreatorIntelCandidate>(`/api/creator-discovery/candidates/${input.id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ brandId: input.brandId }),
+  })
+}
+
+export async function listCreatorPlatformAccounts(input: { creatorId: string; brandId: string }) {
+  return api<CreatorIntelAccount[]>(
+    `/api/creators/${input.creatorId}/accounts${queryString({ brandId: input.brandId })}`,
+  )
+}
+
+export async function bindCreatorPlatformAccount(input: {
+  creatorId: string
+  brandId: string
+  url: string
+}) {
+  return api<CreatorIntelAccount>(`/api/creators/${input.creatorId}/accounts`, {
+    method: 'POST',
+    body: JSON.stringify({ brandId: input.brandId, url: input.url }),
+  })
 }
 
 export async function fetchMigrationStatus() {
