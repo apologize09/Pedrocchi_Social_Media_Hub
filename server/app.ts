@@ -142,6 +142,16 @@ export async function buildServer() {
     return ok(await discovery.importUrl(body))
   })
 
+  app.post('/api/creator-discovery/profile-preview', async (request) => {
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        url: z.string().min(1),
+      })
+      .parse(request.body)
+    return ok(await discovery.previewPublicProfile(body))
+  })
+
   app.get('/api/creator-discovery/candidates', async (request) => {
     const query = z
       .object({
@@ -353,6 +363,18 @@ export async function buildServer() {
       })
       .parse(request.body)
     return ok(await discovery.bindAccount({ creatorId: id, ...body }))
+  })
+
+  app.post('/api/creators/:id/accounts/:accountId/refresh-profile', async (request) => {
+    const { id, accountId } = request.params as { id: string; accountId: string }
+    const body = z.object({ brandId: z.string().min(1) }).parse(request.body)
+    return ok(
+      await discovery.refreshPublicProfile({
+        creatorId: id,
+        accountId,
+        brandId: body.brandId,
+      }),
+    )
   })
 
   app.get('/api/workspaces', async () => {

@@ -280,12 +280,53 @@ export interface CreatorIntelAccount {
   handle: string | null
   displayName: string | null
   profileUrl: string | null
+  avatarUrl: string | null
+  bio: string | null
+  followerCount: number | null
+  followingCount: number | null
+  contentCount: number | null
+  verified: boolean | null
+  profilePublic: boolean | null
+  profileFetchedAt: string | null
+  profileSource: string | null
+  profileFetchStatus: string | null
+  profileMissingFields: string[]
+  profileFailureReason: string | null
   resourceType: string
   status: string
   discoverySource: string
   connectionId: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface CreatorPublicProfilePreview {
+  parsed: {
+    platform: string
+    kind: string
+    handle?: string
+    platformUserId?: string
+    profileUrl: string
+  }
+  profile: {
+    platform: string
+    profileUrl: string
+    handle: string | null
+    platformUserId: string | null
+    displayName: string | null
+    avatarUrl: string | null
+    bio: string | null
+    followerCount: number | null
+    followingCount: number | null
+    contentCount: number | null
+    verified: boolean | null
+    profilePublic: boolean | null
+    fetchStatus: string
+    missingFields: string[]
+    fetchedAt: string
+    source: string
+    failureReason: string | null
+  }
 }
 
 export interface CreatorIntelConnection {
@@ -439,6 +480,27 @@ export async function bindCreatorPlatformAccount(input: {
     method: 'POST',
     body: JSON.stringify({ brandId: input.brandId, url: input.url }),
   })
+}
+
+export async function previewCreatorPublicProfile(input: { brandId: string; url: string }) {
+  return api<CreatorPublicProfilePreview>('/api/creator-discovery/profile-preview', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function refreshCreatorPublicProfile(input: {
+  creatorId: string
+  accountId: string
+  brandId: string
+}) {
+  return api<CreatorIntelAccount>(
+    `/api/creators/${input.creatorId}/accounts/${input.accountId}/refresh-profile`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ brandId: input.brandId }),
+    },
+  )
 }
 
 export interface PlatformOauthProviderStatus {
