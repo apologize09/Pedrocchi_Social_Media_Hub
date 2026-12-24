@@ -48,7 +48,9 @@ describe('Creators page edit/delete', () => {
     const directory = directoryHeading.closest('section') as HTMLElement
     expect(await within(directory).findByText('Editable Creator')).toBeInTheDocument()
 
-    const row = within(directory).getByText('Editable Creator').closest('tr') as HTMLElement
+    const row = within(directory)
+      .getByText('Editable Creator')
+      .closest('tr') as HTMLElement
     expect(within(row).getByRole('button', { name: '编辑' })).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: '删除' })).toBeInTheDocument()
 
@@ -63,7 +65,9 @@ describe('Creators page edit/delete', () => {
     expect(await screen.findByText('已更新创作者')).toBeInTheDocument()
     expect(await within(directory).findByText('Renamed Creator')).toBeInTheDocument()
 
-    const updatedRow = within(directory).getByText('Renamed Creator').closest('tr') as HTMLElement
+    const updatedRow = within(directory)
+      .getByText('Renamed Creator')
+      .closest('tr') as HTMLElement
     window.confirm = () => true
     await user.click(within(updatedRow).getByRole('button', { name: '删除' }))
     expect(await screen.findByText('已删除创作者')).toBeInTheDocument()
@@ -113,8 +117,16 @@ describe('Creators page edit/delete', () => {
           })),
         })
       }
-      if (url.startsWith('/api/creator-discovery/candidates') && (!init || init.method === undefined)) {
-        return jsonOk({ items: candidates, total: candidates.length, page: 1, pageSize: 50 })
+      if (
+        url.startsWith('/api/creator-discovery/candidates') &&
+        (!init || init.method === undefined)
+      ) {
+        return jsonOk({
+          items: candidates,
+          total: candidates.length,
+          page: 1,
+          pageSize: 50,
+        })
       }
       if (url === '/api/creator-discovery/import-url') {
         const candidate = {
@@ -163,8 +175,13 @@ describe('Creators page edit/delete', () => {
       </LocaleProvider>,
     )
 
-    expect(await screen.findByRole('heading', { name: '发现与平台账号' })).toBeInTheDocument()
-    await user.type(screen.getByPlaceholderText('https:// 平台主页或作品链接'), 'https://www.youtube.com/@demohandle')
+    expect(
+      await screen.findByRole('heading', { name: '发现与平台账号' }),
+    ).toBeInTheDocument()
+    await user.type(
+      screen.getByPlaceholderText('https:// 平台主页或作品链接'),
+      'https://www.youtube.com/@demohandle',
+    )
     await user.click(screen.getByRole('button', { name: '导入为候选' }))
     expect(await screen.findByText('已导入候选')).toBeInTheDocument()
     expect(await screen.findByText('demohandle')).toBeInTheDocument()
@@ -219,7 +236,10 @@ describe('Creators page edit/delete', () => {
           })),
         })
       }
-      if (url.startsWith('/api/creator-discovery/candidates') && (!init || init.method === undefined)) {
+      if (
+        url.startsWith('/api/creator-discovery/candidates') &&
+        (!init || init.method === undefined)
+      ) {
         return jsonOk({ items: [], total: 0, page: 1, pageSize: 50 })
       }
       if (url.includes('/accounts') && init?.method === 'POST') {
@@ -261,9 +281,15 @@ describe('Creators page edit/delete', () => {
       </LocaleProvider>,
     )
 
-    expect(await screen.findByRole('heading', { name: '发现与平台账号' })).toBeInTheDocument()
-    const directory = screen.getByRole('heading', { name: '创作者目录' }).closest('section') as HTMLElement
-    const row = within(directory).getByText('URL Bind Creator').closest('tr') as HTMLElement
+    expect(
+      await screen.findByRole('heading', { name: '发现与平台账号' }),
+    ).toBeInTheDocument()
+    const directory = screen
+      .getByRole('heading', { name: '创作者目录' })
+      .closest('section') as HTMLElement
+    const row = within(directory)
+      .getByText('URL Bind Creator')
+      .closest('tr') as HTMLElement
     await user.click(within(row).getByRole('button', { name: '查看账号' }))
 
     await user.type(
@@ -273,7 +299,9 @@ describe('Creators page edit/delete', () => {
     expect(screen.getByRole('button', { name: '确认绑定' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: '解析并预览' }))
     expect(await screen.findByText('请确认以下账号后再绑定。')).toBeInTheDocument()
-    expect(screen.getByText('confirmhandle · https://youtube.com/@confirmhandle')).toBeInTheDocument()
+    expect(
+      screen.getByText('confirmhandle · https://youtube.com/@confirmhandle'),
+    ).toBeInTheDocument()
     expect(accounts).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: '确认绑定' }))
@@ -285,6 +313,125 @@ describe('Creators page edit/delete', () => {
       brandId: boot.brand.id,
     })
     expect(postsAfter.total).toBe(postsBefore.total)
+  })
+
+  it('shows visible feedback when viewing accounts and syncing', async () => {
+    const user = userEvent.setup()
+    const boot = await bootstrapLocalWorkspace(getLocalRepositories())
+    const creator = {
+      id: 'creator-action-feedback',
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      name: 'Feedback Creator',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    await getLocalRepositories().creators.upsert(creator)
+
+    const accounts = [
+      {
+        id: 'acct-feedback',
+        creatorId: creator.id,
+        platform: 'youtube',
+        platformUserId: 'feedbackhandle',
+        handle: 'feedbackhandle',
+        displayName: 'feedbackhandle',
+        profileUrl: 'https://youtube.com/@feedbackhandle',
+        status: 'unlinked',
+      },
+    ]
+    const jobs: Array<Record<string, unknown>> = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.startsWith('/api/creator-intel/capabilities')) {
+        return jsonOk({
+          backend: 'sqlite',
+          brandId: boot.brand.id,
+          workspaceId: boot.workspace.id,
+          youtubeApiKeyConfigured: false,
+          oauthConfigured: { google: false, meta: false, tiktok: false },
+          platforms: ['youtube', 'instagram', 'facebook', 'tiktok'].map((platform) => ({
+            platform,
+            publicAccountDiscovery: false,
+            urlImport: true,
+            fetchAccountProfile: false,
+            fetchContentList: false,
+            fetchContentMetrics: false,
+            fetchAccountMetrics: false,
+            supportsIncrementalSync: false,
+            supportsBatchMetrics: false,
+            requiresOauth: true,
+            requiresPlatformReview: true,
+            notes: [],
+          })),
+        })
+      }
+      if (
+        url.startsWith('/api/creator-discovery/candidates') &&
+        (!init || init.method === undefined)
+      ) {
+        return jsonOk({ items: [], total: 0, page: 1, pageSize: 50 })
+      }
+      if (url.includes('/accounts')) {
+        return jsonOk(accounts)
+      }
+      if (url.startsWith('/api/platform-authorizations')) {
+        return jsonOk([])
+      }
+      if (url.includes('/contents')) {
+        return jsonOk([])
+      }
+      if (url === '/api/creator-sync/jobs' && init?.method === 'POST') {
+        const job = {
+          id: 'job-feedback',
+          brandId: boot.brand.id,
+          creatorId: creator.id,
+          platformAccountId: 'acct-feedback',
+          platform: 'youtube',
+          status: 'blocked',
+          errorCode: 'UNAUTHORIZED',
+          errorMessage: 'Authorized collection requires an active connection',
+          createdAt: new Date().toISOString(),
+        }
+        jobs.splice(0, jobs.length, job)
+        return jsonOk(job)
+      }
+      if (url.startsWith('/api/creator-sync/jobs')) {
+        return jsonOk(jobs)
+      }
+      throw new Error(`Unexpected fetch ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    setCreatorIntelAvailableForTests(true)
+
+    render(
+      <LocaleProvider>
+        <MemoryRouter initialEntries={['/creators']}>
+          <App />
+        </MemoryRouter>
+      </LocaleProvider>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: '发现与平台账号' }),
+    ).toBeInTheDocument()
+    const directory = screen
+      .getByRole('heading', { name: '创作者目录' })
+      .closest('section') as HTMLElement
+    const row = within(directory)
+      .getByText('Feedback Creator')
+      .closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: '查看账号' }))
+
+    expect(within(row).getByRole('button', { name: '正在查看' })).toBeInTheDocument()
+    expect(
+      await screen.findAllByText('正在查看 Feedback Creator 的平台账号'),
+    ).toHaveLength(2)
+    expect(await screen.findByText('未授权')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '同步' }))
+    expect(await screen.findByText('未授权，同步任务已阻止')).toBeInTheDocument()
+    expect(await screen.findByText('已阻止')).toBeInTheDocument()
   })
 })
 
