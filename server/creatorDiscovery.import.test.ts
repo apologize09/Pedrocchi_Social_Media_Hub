@@ -208,4 +208,46 @@ describe('Creator discovery URL import', () => {
     expect(foreign.statusCode).toBe(403)
     await app.close()
   })
+
+  it('deletes a discovery candidate without removing a bound platform account', async () => {
+    const prisma = getPrisma()
+    const repos = createPrismaRepositories(prisma)
+    const boot = await bootstrapLocalWorkspace(repos)
+    const creator = await repos.creators.upsert({
+      id: 'creator-delete-candidate',
+      workspaceId: boot.workspace.id,
+      brandId: boot.brand.id,
+      name: 'Delete candidate creator',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+    const app = await buildServer()
+
+    const imported = await app.inject({
+      method: 'POST',
+      url: '/api/creator-discovery/import-url',
+      payload: { brandId: boot.brand.id, url: 'https://www.youtube.com/@deletehandle' },
+    })
+    expect(imported.statusCode).toBe(200)
+    const candidateId = imported.json().data.id as string
+
+    const accepted = await app.inject({
+      method: 'POST',
+      url: `/api/creator-discovery/candidates/${candidateId}/accept`,
+      payload: { brandId: boot.brand.id, creatorId: creator.id },
+    })
+    expect(accepted.statusCode).toBe(200)
+    expect(accepted.json().data.candidate.matchedCreatorId).toBe(creator.id)
+
+    const deleted = await app.inject({
+      method: 'POST',
+      url: `/api/creator-discovery/candidates/${candidateId}/delete`,
+      payload: { brandId: boot.brand.id },
+    })
+    expect(deleted.statusCode).toBe(200)
+    expect(deleted.json().data.id).toBe(candidateId)
+    expect(await prisma.creatorDiscoveryCandidate.count()).toBe(0)
+    expect(await prisma.creatorPlatformAccount.count()).toBe(1)
+    await app.close()
+  })
 })

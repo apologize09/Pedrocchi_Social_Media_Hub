@@ -414,6 +414,16 @@ export async function rejectCreatorDiscoveryCandidate(input: { id: string; brand
   })
 }
 
+export async function deleteCreatorDiscoveryCandidate(input: {
+  id: string
+  brandId: string
+}) {
+  return api<{ id: string }>(`/api/creator-discovery/candidates/${input.id}/delete`, {
+    method: 'POST',
+    body: JSON.stringify({ brandId: input.brandId }),
+  })
+}
+
 export async function listCreatorPlatformAccounts(input: { creatorId: string; brandId: string }) {
   return api<CreatorIntelAccount[]>(
     `/api/creators/${input.creatorId}/accounts${queryString({ brandId: input.brandId })}`,

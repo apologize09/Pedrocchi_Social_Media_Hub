@@ -28,6 +28,7 @@ import {
   importCreatorDiscoveryUrl,
   listAuthorizationResources,
   listCreatorContents,
+  deleteCreatorDiscoveryCandidate,
   listCreatorDiscoveryCandidates,
   listCreatorPlatformAccounts,
   listPlatformAuthorizations,
@@ -154,10 +155,30 @@ export function CreatorIntelPanel({
     [creators, selectedCreatorId],
   )
 
+  const visibleCandidates = useMemo(
+    () =>
+      candidates.filter((candidate) => {
+        if (candidate.status !== 'accepted') return true
+        return (
+          Boolean(selectedCreatorId) && candidate.matchedCreatorId === selectedCreatorId
+        )
+      }),
+    [candidates, selectedCreatorId],
+  )
+
+  function creatorNameForCandidate(candidate: CreatorIntelCandidate) {
+    if (!candidate.matchedCreatorId) return t.creators.unboundCreator
+    return (
+      creators.find((creator) => creator.id === candidate.matchedCreatorId)?.name ??
+      t.creators.unboundCreator
+    )
+  }
+
   if (urlDraftCreatorId !== selectedCreatorId) {
     setUrlDraftCreatorId(selectedCreatorId)
     setBindPreview([])
     setPlatformUrls({ youtube: '', instagram: '', facebook: '', tiktok: '' })
+    setAcceptCreatorId(selectedCreatorId ?? '')
   }
 
   function previewPlatformUrls() {
@@ -821,6 +842,9 @@ export function CreatorIntelPanel({
         <h3 className="text-sm font-semibold text-foreground">
           {t.creators.candidatesTitle}
         </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t.creators.candidatesFilterHint}
+        </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground" htmlFor="intel-accept-creator">
             {t.creators.bindCreator}
@@ -845,19 +869,22 @@ export function CreatorIntelPanel({
               <tr>
                 <th className="px-2 py-2">{t.creators.columns.platform}</th>
                 <th className="px-2 py-2">{t.creators.columns.name}</th>
+                <th className="px-2 py-2">{t.creators.columns.creator}</th>
                 <th className="px-2 py-2">{t.creators.columns.updated}</th>
                 <th className="px-2 py-2">{t.creators.columns.actions}</th>
               </tr>
             </thead>
             <tbody>
-              {candidates.length === 0 ? (
+              {visibleCandidates.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-2 py-4 text-muted-foreground">
-                    {t.creators.emptyCandidates}
+                  <td colSpan={5} className="px-2 py-4 text-muted-foreground">
+                    {selectedCreator
+                      ? t.creators.emptyCandidatesForCreator
+                      : t.creators.emptyCandidates}
                   </td>
                 </tr>
               ) : (
-                candidates.map((candidate) => (
+                visibleCandidates.map((candidate) => (
                   <tr key={candidate.id} className="border-t border-border/70">
                     <td className="px-2 py-2">
                       {t.enums.platforms[
@@ -876,6 +903,11 @@ export function CreatorIntelPanel({
                       </div>
                     </td>
                     <td className="px-2 py-2 text-muted-foreground">
+                      {candidate.status === 'accepted'
+                        ? creatorNameForCandidate(candidate)
+                        : t.creators.unboundCreator}
+                    </td>
+                    <td className="px-2 py-2 text-muted-foreground">
                       {candidate.status === 'pending'
                         ? t.creators.pending
                         : candidate.status === 'accepted'
@@ -883,59 +915,84 @@ export function CreatorIntelPanel({
                           : t.creators.statusRejected}
                     </td>
                     <td className="px-2 py-2">
-                      {candidate.status === 'pending' ? (
-                        <div className="flex flex-wrap gap-1">
-                          <Button
-                            size="sm"
-                            disabled={busy || !acceptCreatorId}
-                            onClick={() =>
-                              void run(
-                                async () => {
-                                  await acceptCreatorDiscoveryCandidate({
-                                    id: candidate.id,
-                                    brandId,
-                                    creatorId: acceptCreatorId,
-                                  })
-                                  onSelectCreator(acceptCreatorId)
-                                  setMessage(t.creators.accepted)
-                                },
-                                t.creators.acceptFailed,
-                                t.creators.accepting,
-                                `accept:${candidate.id}`,
-                              )
-                            }
-                          >
-                            {pendingKey === `accept:${candidate.id}`
-                              ? t.creators.accepting
-                              : t.creators.accept}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(
-                                async () => {
-                                  await rejectCreatorDiscoveryCandidate({
-                                    id: candidate.id,
-                                    brandId,
-                                  })
-                                  setMessage(t.creators.rejected)
-                                },
-                                t.creators.rejectFailed,
-                                t.creators.rejecting,
-                                `reject:${candidate.id}`,
-                              )
-                            }
-                          >
-                            {pendingKey === `reject:${candidate.id}`
-                              ? t.creators.rejecting
-                              : t.creators.reject}
-                          </Button>
-                        </div>
-                      ) : (
-                        '—'
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {candidate.status === 'pending' ? (
+                          <>
+                            <Button
+                              size="sm"
+                              disabled={busy || !acceptCreatorId}
+                              onClick={() =>
+                                void run(
+                                  async () => {
+                                    await acceptCreatorDiscoveryCandidate({
+                                      id: candidate.id,
+                                      brandId,
+                                      creatorId: acceptCreatorId,
+                                    })
+                                    onSelectCreator(acceptCreatorId)
+                                    setMessage(t.creators.accepted)
+                                  },
+                                  t.creators.acceptFailed,
+                                  t.creators.accepting,
+                                  `accept:${candidate.id}`,
+                                )
+                              }
+                            >
+                              {pendingKey === `accept:${candidate.id}`
+                                ? t.creators.accepting
+                                : t.creators.accept}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(
+                                  async () => {
+                                    await rejectCreatorDiscoveryCandidate({
+                                      id: candidate.id,
+                                      brandId,
+                                    })
+                                    setMessage(t.creators.rejected)
+                                  },
+                                  t.creators.rejectFailed,
+                                  t.creators.rejecting,
+                                  `reject:${candidate.id}`,
+                                )
+                              }
+                            >
+                              {pendingKey === `reject:${candidate.id}`
+                                ? t.creators.rejecting
+                                : t.creators.reject}
+                            </Button>
+                          </>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger hover:bg-danger/10"
+                          disabled={busy}
+                          onClick={() => {
+                            if (!window.confirm(t.creators.confirmDeleteCandidate)) return
+                            void run(
+                              async () => {
+                                await deleteCreatorDiscoveryCandidate({
+                                  id: candidate.id,
+                                  brandId,
+                                })
+                                setMessage(t.creators.candidateDeleted)
+                              },
+                              t.creators.deleteCandidateFailed,
+                              t.creators.deletingCandidate,
+                              `delete-candidate:${candidate.id}`,
+                            )
+                          }}
+                        >
+                          {pendingKey === `delete-candidate:${candidate.id}`
+                            ? t.creators.deletingCandidate
+                            : t.creators.deleteCandidate}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))

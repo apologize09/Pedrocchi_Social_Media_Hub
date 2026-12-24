@@ -171,6 +171,12 @@ export async function buildServer() {
     return ok(await discovery.rejectCandidate({ id, brandId: body.brandId }))
   })
 
+  app.post('/api/creator-discovery/candidates/:id/delete', async (request) => {
+    const { id } = request.params as { id: string }
+    const body = z.object({ brandId: z.string().min(1) }).parse(request.body)
+    return ok(await discovery.deleteCandidate({ id, brandId: body.brandId }))
+  })
+
   app.get('/api/creators/:id/accounts', async (request) => {
     const { id } = request.params as { id: string }
     const query = z.object({ brandId: z.string().min(1) }).parse(request.query)
