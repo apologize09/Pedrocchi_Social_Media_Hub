@@ -5,6 +5,8 @@ import type { IntelPlatform } from '../../src/domain/creatorIntel/types.ts'
 import { ApiError } from '../http.ts'
 import { readConnectionAccessToken } from '../platformAuth.ts'
 import { CollectError, collectAuthorizedPage } from '../providers/authorizedCollect.ts'
+import { fetchPublicCreatorWorks } from '../publicWorksFetch.ts'
+import type { PublicWorkItem, PublicWorksSnapshot } from '../../src/domain/creatorIntel/publicWorks.ts'
 
 const LEASE_MS = 60_000
 const DEFAULT_MAX_ATTEMPTS = 5
@@ -112,18 +114,23 @@ export function createSyncJobService(prisma: PrismaClient) {
           platform: account.platform,
           targetKey: account.id,
           jobType,
-          status: authorized ? 'queued' : 'blocked',
+          status: 'queued',
           attempt: 0,
           maxAttempts: DEFAULT_MAX_ATTEMPTS,
           idempotencyKey: `${account.id}:${jobType}:${bucket}:${createId()}`,
-          errorCode: authorized ? null : 'UNAUTHORIZED',
-          errorMessage: authorized ? null : 'Authorized collection requires an active connection',
+          errorCode: null,
+          errorMessage: null,
           createdAt: now,
           updatedAt: now,
-          finishedAt: authorized ? null : now,
+          finishedAt: null,
         },
       })
-      await writeLog(prisma, job, authorized ? 'info' : 'warn', authorized ? 'Sync job queued' : 'Sync job blocked')
+      await writeLog(
+        prisma,
+        job,
+        'info',
+        authorized ? 'Authorized sync job queued' : 'Public works sync job queued',
+      )
       return publicJob(job)
     },
 
@@ -414,26 +421,23 @@ export function createSyncJobRunner(prisma: PrismaClient, workerId = `worker-${c
       await finish(job.id, { status: 'failed', errorCode: 'NOT_FOUND', errorMessage: 'Account missing' })
       return
     }
-    if (!account.connectionId) {
-      await finish(job.id, {
-        status: 'blocked',
-        errorCode: 'UNAUTHORIZED',
-        errorMessage: 'Authorized collection requires an active connection',
-      })
-      return
-    }
-    const accessToken = await readConnectionAccessToken(
-      prisma,
-      account.connectionId,
-      account.platform as IntelPlatform,
-      account.platformUserId,
+    const connection = account.connectionId
+      ? await prisma.platformConnection.findUnique({ where: { id: account.connectionId } })
+      : null
+    const authorizationExpired = Boolean(
+      connection?.expiresAt && connection.expiresAt.getTime() <= Date.now(),
     )
+    const accessToken =
+      account.connectionId && !authorizationExpired
+        ? await readConnectionAccessToken(
+            prisma,
+            account.connectionId,
+            account.platform as IntelPlatform,
+            account.platformUserId,
+          )
+        : null
     if (!accessToken) {
-      await finish(job.id, {
-        status: 'blocked',
-        errorCode: 'UNAUTHORIZED',
-        errorMessage: 'Authorized collection requires an active connection',
-      })
+      await runPublicWorksJob(job, account)
       return
     }
 
@@ -472,7 +476,10 @@ export function createSyncJobRunner(prisma: PrismaClient, workerId = `worker-${c
       const collect = error instanceof CollectError ? error : new CollectError('TRANSIENT', 'Sync failed')
       await writeLog(prisma, job, 'error', collect.message, { code: collect.code })
       if (collect.code === 'UNAUTHORIZED' || collect.code === 'FORBIDDEN' || collect.code === 'UNAVAILABLE') {
-        await finish(job.id, { status: 'blocked', errorCode: collect.code, errorMessage: collect.message })
+        await writeLog(prisma, job, 'warn', 'Authorized collection unavailable, reading public works', {
+          code: collect.code,
+        })
+        await runPublicWorksJob(job, account)
         return
       }
       if (collect.code === 'NOT_FOUND') {
@@ -497,6 +504,184 @@ export function createSyncJobRunner(prisma: PrismaClient, workerId = `worker-${c
         pageCursor: job.pageCursor,
       })
     }
+  }
+
+  async function runPublicWorksJob(
+    job: NonNullable<Awaited<ReturnType<typeof claimNext>>>,
+    account: {
+      id: string
+      workspaceId: string
+      brandId: string
+      creatorId: string
+      platform: string
+      platformUserId: string
+      handle: string | null
+      profileUrl: string | null
+    },
+  ) {
+    const bucket = captureBucket(job.createdAt)
+    try {
+      await heartbeat(job.id)
+      const snapshot = await fetchPublicCreatorWorks({
+        platform: account.platform as IntelPlatform,
+        profileUrl: account.profileUrl,
+        handle: account.handle,
+        platformUserId: account.platformUserId,
+      })
+      if (snapshot.fetchStatus === 'login_required' || snapshot.fetchStatus === 'failed' || snapshot.fetchStatus === 'unavailable') {
+        const message =
+          snapshot.fetchStatus === 'login_required'
+            ? 'Public works require login on this platform page'
+            : snapshot.failureReason ?? 'Public works list was not visible on the page'
+        await writeLog(prisma, job, 'warn', message, { code: snapshot.fetchStatus })
+        await prisma.creatorPlatformAccount.update({
+          where: { id: account.id },
+          data: { lastSyncStatus: snapshot.fetchStatus, lastSyncJobId: job.id, updatedAt: new Date() },
+        })
+        await finish(job.id, {
+          status: 'failed',
+          errorCode: snapshot.fetchStatus === 'login_required' ? 'LOGIN_REQUIRED' : 'PUBLIC_WORKS_UNAVAILABLE',
+          errorMessage: message,
+        })
+        return
+      }
+      await persistPublicWorks({ account, bucket, snapshot })
+      await prisma.creatorPlatformAccount.update({
+        where: { id: account.id },
+        data: {
+          lastSyncedAt: new Date(),
+          lastSyncStatus: 'ok',
+          lastSyncJobId: job.id,
+          updatedAt: new Date(),
+        },
+      })
+      await finish(job.id, { status: 'succeeded', pageCursor: null })
+      await writeLog(prisma, job, 'info', `Public works sync completed with ${snapshot.items.length} items`)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Public works sync failed'
+      await writeLog(prisma, job, 'error', message, { code: 'TRANSIENT' })
+      await finish(job.id, { status: 'failed', errorCode: 'TRANSIENT', errorMessage: message })
+    }
+  }
+
+  async function persistPublicWorks(input: {
+    account: {
+      id: string
+      workspaceId: string
+      brandId: string
+      creatorId: string
+      platform: string
+    }
+    bucket: string
+    snapshot: PublicWorksSnapshot
+  }) {
+    const now = new Date()
+    for (const item of input.snapshot.items) {
+      await persistPublicWork(input.account, input.bucket, item, now)
+    }
+  }
+
+  async function persistPublicWork(
+    account: {
+      id: string
+      workspaceId: string
+      brandId: string
+      creatorId: string
+      platform: string
+    },
+    bucket: string,
+    item: PublicWorkItem,
+    now: Date,
+  ) {
+    const existing = await prisma.creatorContent.findUnique({
+      where: {
+        platformAccountId_platformContentId: {
+          platformAccountId: account.id,
+          platformContentId: item.platformContentId,
+        },
+      },
+    })
+    const content = existing
+      ? await prisma.creatorContent.update({
+          where: { id: existing.id },
+          data: {
+            title: item.title ?? existing.title,
+            caption: item.caption ?? existing.caption,
+            permalink: item.permalink ?? existing.permalink,
+            thumbnailUrl: item.thumbnailUrl ?? existing.thumbnailUrl,
+            publishedAt: item.publishedAt ? new Date(item.publishedAt) : existing.publishedAt,
+            contentType: item.contentType ?? existing.contentType,
+            durationSeconds: item.durationSeconds ?? existing.durationSeconds,
+            rawContentJson: item.raw as Prisma.InputJsonValue,
+            updatedAt: now,
+          },
+        })
+      : await prisma.creatorContent.create({
+          data: {
+            id: createId(),
+            workspaceId: account.workspaceId,
+            brandId: account.brandId,
+            creatorId: account.creatorId,
+            platformAccountId: account.id,
+            platform: account.platform,
+            platformContentId: item.platformContentId,
+            contentType: item.contentType,
+            title: item.title,
+            caption: item.caption,
+            permalink: item.permalink,
+            thumbnailUrl: item.thumbnailUrl,
+            publishedAt: item.publishedAt ? new Date(item.publishedAt) : null,
+            durationSeconds: item.durationSeconds,
+            rawContentJson: item.raw as Prisma.InputJsonValue,
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+
+    const previous = await prisma.creatorContentMetricSnapshot.findFirst({
+      where: { contentId: content.id },
+      orderBy: { capturedAt: 'desc' },
+    })
+    await prisma.creatorContentMetricSnapshot.upsert({
+      where: {
+        contentId_source_captureBucket: {
+          contentId: content.id,
+          source: 'public_page',
+          captureBucket: bucket,
+        },
+      },
+      create: {
+        id: createId(),
+        workspaceId: account.workspaceId,
+        brandId: account.brandId,
+        contentId: content.id,
+        capturedAt: now,
+        captureBucket: bucket,
+        source: 'public_page',
+        views: bigintOrNull(item.views) ?? previous?.views ?? null,
+        likes: bigintOrNull(item.likes) ?? previous?.likes ?? null,
+        comments: bigintOrNull(item.comments) ?? previous?.comments ?? null,
+        rawMetricsJson: {
+          views: item.views,
+          likes: item.likes,
+          comments: item.comments,
+          publishedText: item.publishedText,
+        },
+        createdAt: now,
+      },
+      update: {
+        capturedAt: now,
+        views: bigintOrNull(item.views) ?? previous?.views ?? null,
+        likes: bigintOrNull(item.likes) ?? previous?.likes ?? null,
+        comments: bigintOrNull(item.comments) ?? previous?.comments ?? null,
+        rawMetricsJson: {
+          views: item.views,
+          likes: item.likes,
+          comments: item.comments,
+          publishedText: item.publishedText,
+        },
+      },
+    })
   }
 
   return {

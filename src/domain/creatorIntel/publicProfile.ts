@@ -145,7 +145,7 @@ export function parsePublicProfileHtml(input: {
   return snapshot
 }
 
-function looksLikeLoginWall(finalUrl: string, html: string): boolean {
+export function looksLikeLoginWall(finalUrl: string, html: string): boolean {
   const url = finalUrl.toLowerCase()
   if (url.includes('/accounts/login') || url.includes('/login')) return true
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ''

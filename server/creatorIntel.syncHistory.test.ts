@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bootstrapLocalWorkspace } from '../src/application/workspace/bootstrapLocalWorkspace.ts'
 import { createId } from '../src/domain/ids.ts'
@@ -11,6 +11,7 @@ import { buildServer } from './app.ts'
 import { deleteCreatorIntelRecords } from './intelTables.ts'
 import { disconnectPrisma, enableSqliteForeignKeys, getPrisma } from './prisma.ts'
 import { createPrismaRepositories } from './repositories.ts'
+import { createSyncJobRunner } from './sync/jobRunner.ts'
 
 const tempDir = mkdtempSync(path.join(tmpdir(), 'pedrocchi-intel-sync-history-'))
 const dbFile = path.join(tempDir, 'test.db')
@@ -47,11 +48,21 @@ describe('Creator intelligence sync history', () => {
   })
 
   afterAll(async () => {
+    vi.unstubAllGlobals()
     await disconnectPrisma()
     rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it('lists blocked job logs, retries without expanding collection, and leaves posts unchanged', async () => {
+  it('lists public sync job logs, retries collection, and leaves posts unchanged', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          `<html><script>var ytInitialData = {"contents":{"tabRenderer":{}}};</script></html>`,
+          { status: 200, headers: { 'content-type': 'text/html' } },
+        )
+      }),
+    )
     const prisma = getPrisma()
     const repos = createPrismaRepositories(prisma)
     const boot = await bootstrapLocalWorkspace(repos)
@@ -74,6 +85,7 @@ describe('Creator intelligence sync history', () => {
         creatorId: creator.id,
         platform: 'youtube',
         platformUserId: 'UC-history',
+        profileUrl: 'https://www.youtube.com/channel/UC-history',
         resourceType: 'youtube_channel',
         status: 'unlinked',
         discoverySource: 'manual_url',
@@ -91,7 +103,7 @@ describe('Creator intelligence sync history', () => {
     })
     expect(queued.statusCode).toBe(200)
     const job = queued.json().data as { id: string; status: string }
-    expect(job.status).toBe('blocked')
+    expect(job.status).toBe('queued')
 
     const listed = await app.inject({
       method: 'GET',
@@ -105,7 +117,12 @@ describe('Creator intelligence sync history', () => {
       url: `/api/creator-sync/jobs/${job.id}/logs?brandId=${boot.brand.id}`,
     })
     expect(logs.statusCode).toBe(200)
-    expect(logs.json().data[0]?.message).toContain('blocked')
+    expect(logs.json().data[0]?.message).toContain('queued')
+
+    const runner = createSyncJobRunner(prisma, 'history-worker')
+    await runner.runOnce()
+    const finished = await prisma.creatorSyncJob.findUnique({ where: { id: job.id } })
+    expect(finished?.status).toBe('succeeded')
 
     const retried = await app.inject({
       method: 'POST',
@@ -113,10 +130,10 @@ describe('Creator intelligence sync history', () => {
       payload: { brandId: boot.brand.id },
     })
     expect(retried.statusCode).toBe(200)
-    expect(retried.json().data.status).toBe('blocked')
-    expect(await prisma.creatorContent.count()).toBe(0)
+    expect(retried.json().data.status).toBe('queued')
     expect(await prisma.post.count()).toBe(postsBefore)
 
     await app.close()
+    vi.unstubAllGlobals()
   })
 })
