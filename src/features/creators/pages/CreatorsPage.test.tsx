@@ -433,9 +433,9 @@ describe('Creators page edit/delete', () => {
           creatorId: creator.id,
           platformAccountId: 'acct-feedback',
           platform: 'youtube',
-          status: 'blocked',
-          errorCode: 'UNAUTHORIZED',
-          errorMessage: 'Authorized collection requires an active connection',
+          status: 'succeeded',
+          errorCode: null,
+          errorMessage: null,
           createdAt: new Date().toISOString(),
         }
         jobs.splice(0, jobs.length, job)
@@ -478,8 +478,8 @@ describe('Creators page edit/delete', () => {
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '同步' }))
-    expect(await screen.findByText('未授权，同步任务已阻止')).toBeInTheDocument()
-    expect(await screen.findByText('已阻止')).toBeInTheDocument()
+    expect(await screen.findByText('同步完成，作品库已刷新。')).toBeInTheDocument()
+    expect(await screen.findByText('已完成')).toBeInTheDocument()
   })
 
   it('shows authorization status for the viewed creator platform accounts', async () => {

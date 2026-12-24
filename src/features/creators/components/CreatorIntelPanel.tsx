@@ -294,7 +294,7 @@ export function CreatorIntelPanel({
     if (!ACTIVE_SYNC_STATUSES.has(job.status)) return job
     setMessage(t.creators.syncInProgress)
     let latest = job
-    for (let attempt = 0; attempt < 16; attempt += 1) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
       await wait(500)
       const listed = await listCreatorSyncJobs(brandId)
       setJobs(listed)
@@ -311,6 +311,15 @@ export function CreatorIntelPanel({
     }
     if (message === 'Authorization expired') return t.creators.syncErrorExpired
     if (message === 'Authorization was revoked') return t.creators.syncErrorRevoked
+    if (message === 'Public works require login on this platform page') {
+      return t.creators.syncErrorPublicLogin
+    }
+    if (
+      message === 'Public works list was not visible on the page' ||
+      message === 'Public works fetch failed'
+    ) {
+      return t.creators.syncErrorPublicUnavailable
+    }
     return message
   }
 
@@ -1208,8 +1217,19 @@ export function CreatorIntelPanel({
                 <div className="font-medium">
                   {content.title ?? content.permalink ?? content.id}
                 </div>
+                {content.permalink ? (
+                  <a
+                    className="mt-1 block break-all text-xs text-primary underline"
+                    href={content.permalink}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {content.permalink}
+                  </a>
+                ) : null}
                 <div className="text-xs text-muted-foreground">
                   {t.creators.columns.platform}: {content.platform} ·{' '}
+                  {t.planner.columns.publishedAt}: {content.publishedAt ?? '—'} ·{' '}
                   {t.analytics.rank.views}: {content.views ?? '—'} ·{' '}
                   {t.analytics.rank.engagements}: {content.likes ?? '—'}
                 </div>
