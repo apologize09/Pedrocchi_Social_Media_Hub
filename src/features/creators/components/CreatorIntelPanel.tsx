@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom'
 
 import { isCreatorIntelAvailable } from '@/app/services'
 import { Button } from '@/components/ui/button'
+import {
+  resolveConnectionAuthStatus,
+  resolveCreatorAccountAuthStatus,
+  type CreatorAccountAuthStatus,
+} from '@/domain/creatorIntel/accountAuthStatus'
 import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/types'
 import {
   CreatorIntelUrlError,
@@ -23,6 +28,7 @@ import {
   importCreatorDiscoveryUrl,
   listAuthorizationResources,
   listCreatorContents,
+  deleteCreatorDiscoveryCandidate,
   listCreatorDiscoveryCandidates,
   listCreatorPlatformAccounts,
   listPlatformAuthorizations,
@@ -66,7 +72,7 @@ export function CreatorIntelPanel({
   onSelectCreator,
   onCountsChange,
 }: CreatorIntelPanelProps) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const intelAvailable = isCreatorIntelAvailable()
   const [capabilities, setCapabilities] =
     useState<CreatorIntelCapabilitiesResponse | null>(null)
@@ -149,10 +155,30 @@ export function CreatorIntelPanel({
     [creators, selectedCreatorId],
   )
 
+  const visibleCandidates = useMemo(
+    () =>
+      candidates.filter((candidate) => {
+        if (candidate.status !== 'accepted') return true
+        return (
+          Boolean(selectedCreatorId) && candidate.matchedCreatorId === selectedCreatorId
+        )
+      }),
+    [candidates, selectedCreatorId],
+  )
+
+  function creatorNameForCandidate(candidate: CreatorIntelCandidate) {
+    if (!candidate.matchedCreatorId) return t.creators.unboundCreator
+    return (
+      creators.find((creator) => creator.id === candidate.matchedCreatorId)?.name ??
+      t.creators.unboundCreator
+    )
+  }
+
   if (urlDraftCreatorId !== selectedCreatorId) {
     setUrlDraftCreatorId(selectedCreatorId)
     setBindPreview([])
     setPlatformUrls({ youtube: '', instagram: '', facebook: '', tiktok: '' })
+    setAcceptCreatorId(selectedCreatorId ?? '')
   }
 
   function previewPlatformUrls() {
@@ -193,6 +219,38 @@ export function CreatorIntelPanel({
     return t.creators.jobStatus[status as keyof typeof t.creators.jobStatus] ?? status
   }
 
+  function authStatusLabel(status: CreatorAccountAuthStatus) {
+    return t.creators.authStatus[status]
+  }
+
+  function authStatusClass(status: CreatorAccountAuthStatus) {
+    if (status === 'authorized') return 'text-success'
+    if (status === 'expired' || status === 'revoked') return 'text-danger'
+    return 'text-muted-foreground'
+  }
+
+  function connectionForAccount(account: CreatorIntelAccount) {
+    if (!account.connectionId) return null
+    return connections.find((item) => item.id === account.connectionId) ?? null
+  }
+
+  function formatAuthExpiry(expiresAt: string | null) {
+    if (!expiresAt) return null
+    const date = new Date(expiresAt)
+    if (Number.isNaN(date.getTime())) return null
+    return t.creators.authExpiresAt.replace(
+      '{time}',
+      date.toLocaleString(locale === 'zh' ? 'zh-CN' : 'en'),
+    )
+  }
+
+  function providerLabel(provider: string) {
+    return (
+      t.creators.authProvider[provider as keyof typeof t.creators.authProvider] ??
+      provider
+    )
+  }
+
   function latestJobForAccount(accountId: string) {
     return jobs.find((job) => job.platformAccountId === accountId) ?? null
   }
@@ -211,12 +269,23 @@ export function CreatorIntelPanel({
     return latest
   }
 
+  function localizeJobError(message: string | null) {
+    if (!message) return null
+    if (message === 'Authorized collection requires an active connection') {
+      return t.creators.syncErrorUnauthorized
+    }
+    if (message === 'Authorization expired') return t.creators.syncErrorExpired
+    if (message === 'Authorization was revoked') return t.creators.syncErrorRevoked
+    return message
+  }
+
   function syncResultMessage(job: CreatorIntelSyncJob) {
     if (job.status === 'blocked') return t.creators.syncBlocked
     if (job.status === 'succeeded') return t.creators.syncSucceeded
     if (job.status === 'failed') {
-      return job.errorMessage
-        ? `${t.creators.syncFailedStatus} ${job.errorMessage}`
+      const detail = localizeJobError(job.errorMessage)
+      return detail
+        ? `${t.creators.syncFailedStatus} ${detail}`
         : t.creators.syncFailedStatus
     }
     if (ACTIVE_SYNC_STATUSES.has(job.status)) return t.creators.syncStillQueued
@@ -382,6 +451,7 @@ export function CreatorIntelPanel({
                 accounts.map((account) => {
                   const latestJob = latestJobForAccount(account.id)
                   const syncing = pendingKey === `sync:${account.id}`
+                  const authStatus = resolveCreatorAccountAuthStatus(account, connections)
                   return (
                     <li
                       key={account.id}
@@ -398,10 +468,10 @@ export function CreatorIntelPanel({
                             account.handle ??
                             account.platformUserId}
                         </span>
-                        <span className="text-xs text-muted-foreground">
-                          {account.status === 'linked'
-                            ? t.creators.accountLinked
-                            : t.creators.accountUnlinked}
+                        <span
+                          className={`text-xs font-medium ${authStatusClass(authStatus)}`}
+                        >
+                          {authStatusLabel(authStatus)}
                         </span>
                         <Button
                           size="sm"
@@ -434,7 +504,9 @@ export function CreatorIntelPanel({
                       ) : latestJob ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {t.creators.syncHistory}: {jobStatusLabel(latestJob.status)}
-                          {latestJob.errorMessage ? ` · ${latestJob.errorMessage}` : ''}
+                          {localizeJobError(latestJob.errorMessage)
+                            ? ` · ${localizeJobError(latestJob.errorMessage)}`
+                            : ''}
                         </p>
                       ) : null}
                     </li>
@@ -448,9 +520,69 @@ export function CreatorIntelPanel({
         )}
       </section>
 
-      <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+      <section
+        id="creator-platform-auth"
+        className="scroll-mt-4 rounded-[var(--radius)] border border-border bg-surface p-4"
+      >
         <h3 className="text-sm font-semibold text-foreground">{t.creators.authTitle}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t.creators.authHint}</p>
+        {selectedCreator ? (
+          <div className="mt-3">
+            <p className="text-sm text-success" role="status">
+              {t.creators.viewingAuth.replace('{name}', selectedCreator.name)}
+            </p>
+            {accounts.length === 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t.creators.authAccountEmpty}
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {accounts.map((account) => {
+                  const connection = connectionForAccount(account)
+                  const authStatus = resolveCreatorAccountAuthStatus(account, connections)
+                  const expiry = formatAuthExpiry(connection?.expiresAt ?? null)
+                  return (
+                    <li
+                      key={`auth-${account.id}`}
+                      className="rounded border border-border/70 px-3 py-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">
+                          {t.enums.platforms[
+                            account.platform as keyof typeof t.enums.platforms
+                          ] ?? account.platform}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {account.displayName ??
+                            account.handle ??
+                            account.platformUserId}
+                        </span>
+                        <span
+                          className={`text-xs font-medium ${authStatusClass(authStatus)}`}
+                        >
+                          {authStatusLabel(authStatus)}
+                        </span>
+                        {connection ? (
+                          <span className="text-xs text-muted-foreground">
+                            {providerLabel(connection.provider)}
+                          </span>
+                        ) : null}
+                      </div>
+                      {expiry &&
+                      (authStatus === 'authorized' || authStatus === 'expired') ? (
+                        <p className="mt-1 text-xs text-muted-foreground">{expiry}</p>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t.creators.authNeedCreator}
+          </p>
+        )}
         <p className="mt-1 text-xs text-muted-foreground">
           <Link className="text-brand underline-offset-2 hover:underline" to="/settings">
             {t.creators.authOpenSettings}
@@ -494,69 +626,80 @@ export function CreatorIntelPanel({
               {t.creators.emptyConnections}
             </li>
           ) : (
-            connections.map((connection) => (
-              <li
-                key={connection.id}
-                className="flex flex-wrap items-center gap-2 text-sm"
-              >
-                <span className="font-medium">{connection.provider}</span>
-                <span className="text-muted-foreground">{connection.status}</span>
-                {connection.status === 'active' ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          async () => {
-                            setActiveConnectionId(connection.id)
-                            setResources(
-                              await listAuthorizationResources({
+            connections.map((connection) => {
+              const authStatus = resolveConnectionAuthStatus(connection)
+              const expiry = formatAuthExpiry(connection.expiresAt)
+              return (
+                <li
+                  key={connection.id}
+                  className="flex flex-wrap items-center gap-2 text-sm"
+                >
+                  <span className="font-medium">
+                    {providerLabel(connection.provider)}
+                  </span>
+                  <span className={`text-xs font-medium ${authStatusClass(authStatus)}`}>
+                    {authStatusLabel(authStatus)}
+                  </span>
+                  {expiry && (authStatus === 'authorized' || authStatus === 'expired') ? (
+                    <span className="text-xs text-muted-foreground">{expiry}</span>
+                  ) : null}
+                  {connection.status === 'active' ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            async () => {
+                              setActiveConnectionId(connection.id)
+                              setResources(
+                                await listAuthorizationResources({
+                                  connectionId: connection.id,
+                                  brandId,
+                                }),
+                              )
+                              setMessage(t.creators.resourcesListed)
+                            },
+                            t.creators.authFailed,
+                            t.creators.listingResources,
+                            `resources:${connection.id}`,
+                          )
+                        }
+                      >
+                        {pendingKey === `resources:${connection.id}`
+                          ? t.creators.listingResources
+                          : t.creators.listResources}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            async () => {
+                              await revokePlatformAuthorization({
                                 connectionId: connection.id,
                                 brandId,
-                              }),
-                            )
-                            setMessage(t.creators.resourcesListed)
-                          },
-                          t.creators.authFailed,
-                          t.creators.listingResources,
-                          `resources:${connection.id}`,
-                        )
-                      }
-                    >
-                      {pendingKey === `resources:${connection.id}`
-                        ? t.creators.listingResources
-                        : t.creators.listResources}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          async () => {
-                            await revokePlatformAuthorization({
-                              connectionId: connection.id,
-                              brandId,
-                            })
-                            setResources([])
-                            setMessage(t.creators.authRevoked)
-                          },
-                          t.creators.revokeFailed,
-                          t.creators.revoking,
-                          `revoke:${connection.id}`,
-                        )
-                      }
-                    >
-                      {pendingKey === `revoke:${connection.id}`
-                        ? t.creators.revoking
-                        : t.creators.revoke}
-                    </Button>
-                  </>
-                ) : null}
-              </li>
-            ))
+                              })
+                              setResources([])
+                              setMessage(t.creators.authRevoked)
+                            },
+                            t.creators.revokeFailed,
+                            t.creators.revoking,
+                            `revoke:${connection.id}`,
+                          )
+                        }
+                      >
+                        {pendingKey === `revoke:${connection.id}`
+                          ? t.creators.revoking
+                          : t.creators.revoke}
+                      </Button>
+                    </>
+                  ) : null}
+                </li>
+              )
+            })
           )}
         </ul>
         {resources.length > 0 && selectedCreator ? (
@@ -699,6 +842,9 @@ export function CreatorIntelPanel({
         <h3 className="text-sm font-semibold text-foreground">
           {t.creators.candidatesTitle}
         </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t.creators.candidatesFilterHint}
+        </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground" htmlFor="intel-accept-creator">
             {t.creators.bindCreator}
@@ -723,19 +869,22 @@ export function CreatorIntelPanel({
               <tr>
                 <th className="px-2 py-2">{t.creators.columns.platform}</th>
                 <th className="px-2 py-2">{t.creators.columns.name}</th>
+                <th className="px-2 py-2">{t.creators.columns.creator}</th>
                 <th className="px-2 py-2">{t.creators.columns.updated}</th>
                 <th className="px-2 py-2">{t.creators.columns.actions}</th>
               </tr>
             </thead>
             <tbody>
-              {candidates.length === 0 ? (
+              {visibleCandidates.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-2 py-4 text-muted-foreground">
-                    {t.creators.emptyCandidates}
+                  <td colSpan={5} className="px-2 py-4 text-muted-foreground">
+                    {selectedCreator
+                      ? t.creators.emptyCandidatesForCreator
+                      : t.creators.emptyCandidates}
                   </td>
                 </tr>
               ) : (
-                candidates.map((candidate) => (
+                visibleCandidates.map((candidate) => (
                   <tr key={candidate.id} className="border-t border-border/70">
                     <td className="px-2 py-2">
                       {t.enums.platforms[
@@ -754,6 +903,11 @@ export function CreatorIntelPanel({
                       </div>
                     </td>
                     <td className="px-2 py-2 text-muted-foreground">
+                      {candidate.status === 'accepted'
+                        ? creatorNameForCandidate(candidate)
+                        : t.creators.unboundCreator}
+                    </td>
+                    <td className="px-2 py-2 text-muted-foreground">
                       {candidate.status === 'pending'
                         ? t.creators.pending
                         : candidate.status === 'accepted'
@@ -761,59 +915,84 @@ export function CreatorIntelPanel({
                           : t.creators.statusRejected}
                     </td>
                     <td className="px-2 py-2">
-                      {candidate.status === 'pending' ? (
-                        <div className="flex flex-wrap gap-1">
-                          <Button
-                            size="sm"
-                            disabled={busy || !acceptCreatorId}
-                            onClick={() =>
-                              void run(
-                                async () => {
-                                  await acceptCreatorDiscoveryCandidate({
-                                    id: candidate.id,
-                                    brandId,
-                                    creatorId: acceptCreatorId,
-                                  })
-                                  onSelectCreator(acceptCreatorId)
-                                  setMessage(t.creators.accepted)
-                                },
-                                t.creators.acceptFailed,
-                                t.creators.accepting,
-                                `accept:${candidate.id}`,
-                              )
-                            }
-                          >
-                            {pendingKey === `accept:${candidate.id}`
-                              ? t.creators.accepting
-                              : t.creators.accept}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(
-                                async () => {
-                                  await rejectCreatorDiscoveryCandidate({
-                                    id: candidate.id,
-                                    brandId,
-                                  })
-                                  setMessage(t.creators.rejected)
-                                },
-                                t.creators.rejectFailed,
-                                t.creators.rejecting,
-                                `reject:${candidate.id}`,
-                              )
-                            }
-                          >
-                            {pendingKey === `reject:${candidate.id}`
-                              ? t.creators.rejecting
-                              : t.creators.reject}
-                          </Button>
-                        </div>
-                      ) : (
-                        '—'
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {candidate.status === 'pending' ? (
+                          <>
+                            <Button
+                              size="sm"
+                              disabled={busy || !acceptCreatorId}
+                              onClick={() =>
+                                void run(
+                                  async () => {
+                                    await acceptCreatorDiscoveryCandidate({
+                                      id: candidate.id,
+                                      brandId,
+                                      creatorId: acceptCreatorId,
+                                    })
+                                    onSelectCreator(acceptCreatorId)
+                                    setMessage(t.creators.accepted)
+                                  },
+                                  t.creators.acceptFailed,
+                                  t.creators.accepting,
+                                  `accept:${candidate.id}`,
+                                )
+                              }
+                            >
+                              {pendingKey === `accept:${candidate.id}`
+                                ? t.creators.accepting
+                                : t.creators.accept}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(
+                                  async () => {
+                                    await rejectCreatorDiscoveryCandidate({
+                                      id: candidate.id,
+                                      brandId,
+                                    })
+                                    setMessage(t.creators.rejected)
+                                  },
+                                  t.creators.rejectFailed,
+                                  t.creators.rejecting,
+                                  `reject:${candidate.id}`,
+                                )
+                              }
+                            >
+                              {pendingKey === `reject:${candidate.id}`
+                                ? t.creators.rejecting
+                                : t.creators.reject}
+                            </Button>
+                          </>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger hover:bg-danger/10"
+                          disabled={busy}
+                          onClick={() => {
+                            if (!window.confirm(t.creators.confirmDeleteCandidate)) return
+                            void run(
+                              async () => {
+                                await deleteCreatorDiscoveryCandidate({
+                                  id: candidate.id,
+                                  brandId,
+                                })
+                                setMessage(t.creators.candidateDeleted)
+                              },
+                              t.creators.deleteCandidateFailed,
+                              t.creators.deletingCandidate,
+                              `delete-candidate:${candidate.id}`,
+                            )
+                          }}
+                        >
+                          {pendingKey === `delete-candidate:${candidate.id}`
+                            ? t.creators.deletingCandidate
+                            : t.creators.deleteCandidate}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -899,8 +1078,10 @@ export function CreatorIntelPanel({
                     </Button>
                   ) : null}
                 </div>
-                {job.errorMessage ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{job.errorMessage}</p>
+                {localizeJobError(job.errorMessage) ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {localizeJobError(job.errorMessage)}
+                  </p>
                 ) : null}
                 {selectedJobId === job.id ? (
                   <ul className="mt-2 space-y-1 text-xs text-muted-foreground">

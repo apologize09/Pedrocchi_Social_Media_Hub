@@ -358,6 +358,16 @@ export function createCreatorDiscoveryService(prisma: PrismaClient) {
       return toCandidate(updated)
     },
 
+    async deleteCandidate(input: { id: string; brandId: string }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const candidate = await prisma.creatorDiscoveryCandidate.findUnique({ where: { id: input.id } })
+      if (!candidate || candidate.brandId !== brand.id) {
+        throw new ApiError(404, 'NOT_FOUND', 'Candidate not found')
+      }
+      await prisma.creatorDiscoveryCandidate.delete({ where: { id: candidate.id } })
+      return { id: candidate.id }
+    },
+
     async listCreatorAccounts(input: { creatorId: string; brandId: string }) {
       const brand = await requireBrand(prisma, input.brandId)
       const creator = await prisma.creator.findUnique({ where: { id: input.creatorId } })
