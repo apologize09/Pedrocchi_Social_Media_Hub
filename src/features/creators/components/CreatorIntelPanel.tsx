@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { isCreatorIntelAvailable } from '@/app/services'
 import { Button } from '@/components/ui/button'
@@ -222,6 +223,11 @@ export function CreatorIntelPanel({
       <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
         <h3 className="text-sm font-semibold text-foreground">{t.creators.authTitle}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t.creators.authHint}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          <Link className="text-brand underline-offset-2 hover:underline" to="/settings">
+            {t.creators.authOpenSettings}
+          </Link>
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {(['google', 'meta', 'tiktok'] as const).map((provider) => {
             const configured = Boolean(capabilities?.oauthConfigured[provider])
