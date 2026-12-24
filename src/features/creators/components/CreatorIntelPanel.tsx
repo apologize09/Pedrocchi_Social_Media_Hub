@@ -20,6 +20,8 @@ import {
   acceptCreatorDiscoveryCandidate,
   bindAuthorizationResource,
   bindCreatorPlatformAccount,
+  previewCreatorPublicProfile,
+  refreshCreatorPublicProfile,
   enqueueCreatorSyncJob,
   fetchCreatorIntelCapabilities,
   listCreatorSyncJobLogs,
@@ -37,6 +39,7 @@ import {
   searchCreatorDiscovery,
   startPlatformAuthorization,
   type CreatorIntelAccount,
+  type CreatorPublicProfilePreview,
   type CreatorIntelCandidate,
   type CreatorIntelConnection,
   type CreatorIntelContent,
@@ -95,7 +98,13 @@ export function CreatorIntelPanel({
     tiktok: '',
   })
   const [bindPreview, setBindPreview] = useState<
-    Array<{ platform: Platform; url: string; parsed?: ParsedCreatorUrl; error?: string }>
+    Array<{
+      platform: Platform
+      url: string
+      parsed?: ParsedCreatorUrl
+      profile?: CreatorPublicProfilePreview['profile']
+      error?: string
+    }>
   >([])
   const [acceptCreatorId, setAcceptCreatorId] = useState('')
   const [urlDraftCreatorId, setUrlDraftCreatorId] = useState(selectedCreatorId)
@@ -181,11 +190,12 @@ export function CreatorIntelPanel({
     setAcceptCreatorId(selectedCreatorId ?? '')
   }
 
-  function previewPlatformUrls() {
+  async function previewPlatformUrls() {
     const rows: Array<{
       platform: Platform
       url: string
       parsed?: ParsedCreatorUrl
+      profile?: CreatorPublicProfilePreview['profile']
       error?: string
     }> = []
     for (const platform of PLATFORMS) {
@@ -207,9 +217,34 @@ export function CreatorIntelPanel({
         })
       }
     }
-    setBindPreview(rows)
-    setError(rows.length === 0 ? t.creators.previewNeedUrl : null)
-    setMessage(null)
+    if (rows.length === 0) {
+      setBindPreview([])
+      setError(t.creators.previewNeedUrl)
+      setMessage(null)
+      return
+    }
+    setBusy(true)
+    setPendingKey('preview')
+    setError(null)
+    setMessage(t.creators.previewingBind)
+    try {
+      const previewed = await Promise.all(
+        rows.map(async (row) => {
+          if (!row.parsed) return row
+          const preview = await previewCreatorPublicProfile({ brandId, url: row.url })
+          return { ...row, parsed: row.parsed, profile: preview.profile }
+        }),
+      )
+      setBindPreview(previewed)
+      setMessage(t.creators.previewReady)
+    } catch (err) {
+      setBindPreview(rows)
+      setMessage(null)
+      setError(err instanceof Error ? err.message : t.creators.bindFailed)
+    } finally {
+      setBusy(false)
+      setPendingKey(null)
+    }
   }
 
   const previewReady =
@@ -384,9 +419,9 @@ export function CreatorIntelPanel({
                 disabled={
                   busy || PLATFORMS.every((platform) => !platformUrls[platform].trim())
                 }
-                onClick={previewPlatformUrls}
+                onClick={() => void previewPlatformUrls()}
               >
-                {t.creators.previewBind}
+                {pendingKey === 'preview' ? t.creators.previewingBind : t.creators.previewBind}
               </Button>
               <Button
                 disabled={busy || !previewReady}
@@ -431,10 +466,21 @@ export function CreatorIntelPanel({
                   >
                     <div className="font-medium">{t.enums.platforms[row.platform]}</div>
                     {row.parsed ? (
-                      <div className="text-xs text-muted-foreground">
-                        {row.parsed.handle ?? row.parsed.platformUserId} ·{' '}
-                        {row.parsed.profileUrl}
-                      </div>
+                      <PublicProfileSummary
+                        displayName={row.profile?.displayName ?? row.parsed.handle ?? row.parsed.platformUserId}
+                        handle={row.profile?.handle ?? row.parsed.handle ?? row.parsed.platformUserId}
+                        profileUrl={row.parsed.profileUrl}
+                        avatarUrl={row.profile?.avatarUrl ?? null}
+                        bio={row.profile?.bio ?? null}
+                        followerCount={row.profile?.followerCount ?? null}
+                        followingCount={row.profile?.followingCount ?? null}
+                        contentCount={row.profile?.contentCount ?? null}
+                        verified={row.profile?.verified ?? null}
+                        fetchStatus={row.profile?.fetchStatus ?? null}
+                        missingFields={row.profile?.missingFields ?? []}
+                        failureReason={row.profile?.failureReason ?? null}
+                        labels={t.creators}
+                      />
                     ) : (
                       <div className="text-xs text-danger">{row.error}</div>
                     )}
@@ -480,6 +526,30 @@ export function CreatorIntelPanel({
                           onClick={() =>
                             void run(
                               async () => {
+                                await refreshCreatorPublicProfile({
+                                  creatorId: selectedCreator.id,
+                                  accountId: account.id,
+                                  brandId,
+                                })
+                                setMessage(t.creators.profileSaved)
+                              },
+                              t.creators.profileFetchFailed,
+                              t.creators.refreshingProfile,
+                              `profile:${account.id}`,
+                            )
+                          }
+                        >
+                          {pendingKey === `profile:${account.id}`
+                            ? t.creators.refreshingProfile
+                            : t.creators.refreshProfile}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(
+                              async () => {
                                 const job = await enqueueCreatorSyncJob({
                                   brandId,
                                   platformAccountId: account.id,
@@ -497,6 +567,21 @@ export function CreatorIntelPanel({
                           {syncing ? t.creators.syncing : t.creators.syncNow}
                         </Button>
                       </div>
+                      <PublicProfileSummary
+                        displayName={account.displayName}
+                        handle={account.handle ?? account.platformUserId}
+                        profileUrl={account.profileUrl}
+                        avatarUrl={account.avatarUrl}
+                        bio={account.bio}
+                        followerCount={account.followerCount}
+                        followingCount={account.followingCount}
+                        contentCount={account.contentCount}
+                        verified={account.verified}
+                        fetchStatus={account.profileFetchStatus}
+                        missingFields={account.profileMissingFields ?? []}
+                        failureReason={account.profileFailureReason}
+                        labels={t.creators}
+                      />
                       {syncing ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {t.creators.syncInProgress}
@@ -1134,5 +1219,103 @@ export function CreatorIntelPanel({
         )}
       </section>
     </section>
+  )
+}
+
+function PublicProfileSummary({
+  displayName,
+  handle,
+  profileUrl,
+  avatarUrl,
+  bio,
+  followerCount,
+  followingCount,
+  contentCount,
+  verified,
+  fetchStatus,
+  missingFields,
+  failureReason,
+  labels,
+}: {
+  displayName: string | null | undefined
+  handle: string | null | undefined
+  profileUrl: string | null | undefined
+  avatarUrl: string | null
+  bio: string | null
+  followerCount: number | null
+  followingCount: number | null
+  contentCount: number | null
+  verified: boolean | null
+  fetchStatus: string | null
+  missingFields: string[]
+  failureReason: string | null
+  labels: {
+    followers: string
+    following: string
+    posts: string
+    verifiedAccount: string
+    profileMissing: string
+    profileFieldDisplayName: string
+    profileFieldAvatar: string
+    profileFieldBio: string
+    profilePartial: string
+    profileLoginRequired: string
+    profileFetchFailed: string
+    profileSaved: string
+  }
+}) {
+  const fieldLabels: Record<string, string> = {
+    displayName: labels.profileFieldDisplayName,
+    avatarUrl: labels.profileFieldAvatar,
+    bio: labels.profileFieldBio,
+    followerCount: labels.followers,
+    followingCount: labels.following,
+    contentCount: labels.posts,
+  }
+  const statusText =
+    fetchStatus === 'ok'
+      ? labels.profileSaved
+      : fetchStatus === 'partial'
+        ? labels.profilePartial
+        : fetchStatus === 'login_required'
+          ? labels.profileLoginRequired
+          : fetchStatus === 'failed'
+            ? labels.profileFetchFailed
+            : null
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null)
+  return (
+    <div className="mt-2 flex gap-3 text-xs text-muted-foreground">
+      {avatarUrl && failedAvatarUrl !== avatarUrl ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setFailedAvatarUrl(avatarUrl)}
+          className="h-10 w-10 rounded-full border border-border object-cover"
+        />
+      ) : null}
+      <div className="min-w-0 space-y-1">
+        <div className="text-sm text-foreground">
+          {displayName ?? handle ?? '—'}
+          {verified ? ` · ${labels.verifiedAccount}` : ''}
+        </div>
+        <div>
+          {handle ?? '—'} · {profileUrl ?? '—'}
+        </div>
+        {bio ? <div>{bio}</div> : null}
+        <div>
+          {labels.followers}: {followerCount ?? '—'} · {labels.following}:{' '}
+          {followingCount ?? '—'} · {labels.posts}: {contentCount ?? '—'}
+        </div>
+        {statusText ? <div>{statusText}</div> : null}
+        {missingFields.length > 0 ? (
+          <div>
+            {labels.profileMissing}:{' '}
+            {missingFields.map((field) => fieldLabels[field] ?? field).join('、')}
+          </div>
+        ) : null}
+        {failureReason && !statusText ? <div>{failureReason}</div> : null}
+      </div>
+    </div>
   )
 }

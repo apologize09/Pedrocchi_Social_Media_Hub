@@ -242,6 +242,36 @@ describe('Creators page edit/delete', () => {
       ) {
         return jsonOk({ items: [], total: 0, page: 1, pageSize: 50 })
       }
+      if (url.startsWith('/api/creator-discovery/profile-preview') && init?.method === 'POST') {
+        return jsonOk({
+          parsed: {
+            platform: 'youtube',
+            kind: 'account',
+            handle: 'confirmhandle',
+            platformUserId: 'confirmhandle',
+            profileUrl: 'https://youtube.com/@confirmhandle',
+          },
+          profile: {
+            platform: 'youtube',
+            profileUrl: 'https://youtube.com/@confirmhandle',
+            handle: 'confirmhandle',
+            platformUserId: 'confirmhandle',
+            displayName: 'Confirm Channel',
+            avatarUrl: 'https://example.com/avatar.png',
+            bio: 'Public channel bio',
+            followerCount: 1200,
+            followingCount: null,
+            contentCount: null,
+            verified: null,
+            profilePublic: true,
+            fetchStatus: 'partial',
+            missingFields: ['followingCount', 'contentCount'],
+            fetchedAt: '2026-12-24T07:00:00.000Z',
+            source: 'public_page',
+            failureReason: null,
+          },
+        })
+      }
       if (url.includes('/accounts') && init?.method === 'POST') {
         const account = {
           id: 'acct-yt',
@@ -249,8 +279,20 @@ describe('Creators page edit/delete', () => {
           platform: 'youtube',
           platformUserId: 'confirmhandle',
           handle: 'confirmhandle',
-          displayName: 'confirmhandle',
+          displayName: 'Confirm Channel',
           profileUrl: 'https://youtube.com/@confirmhandle',
+          avatarUrl: 'https://example.com/avatar.png',
+          bio: 'Public channel bio',
+          followerCount: 1200,
+          followingCount: null,
+          contentCount: null,
+          verified: null,
+          profilePublic: true,
+          profileFetchedAt: '2026-12-24T07:00:00.000Z',
+          profileSource: 'public_page',
+          profileFetchStatus: 'partial',
+          profileMissingFields: ['followingCount', 'contentCount'],
+          profileFailureReason: null,
           status: 'unlinked',
         }
         accounts.splice(0, accounts.length, account)
@@ -297,16 +339,19 @@ describe('Creators page edit/delete', () => {
       'https://www.youtube.com/@confirmhandle',
     )
     expect(screen.getByRole('button', { name: '确认绑定' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: '解析并预览' }))
-    expect(await screen.findByText('请确认以下账号后再绑定。')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '读取公开主页' }))
     expect(
-      screen.getByText('confirmhandle · https://youtube.com/@confirmhandle'),
-    ).toBeInTheDocument()
+      (await screen.findAllByText('请确认以下公开主页资料后再绑定。')).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByText('Confirm Channel')).toBeInTheDocument()
+    expect(screen.getByText('Public channel bio')).toBeInTheDocument()
+    expect(screen.getByText(/粉丝: 1200/)).toBeInTheDocument()
     expect(accounts).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: '确认绑定' }))
     expect(await screen.findByText('已绑定平台账号')).toBeInTheDocument()
     expect(accounts).toHaveLength(1)
+    expect(screen.getAllByText('Confirm Channel').length).toBeGreaterThan(0)
 
     const postsAfter = await getLocalRepositories().posts.list({
       workspaceId: boot.workspace.id,

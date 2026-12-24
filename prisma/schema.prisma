@@ -314,6 +314,15 @@ model CreatorPlatformAccount {
   displayName            String?
   profileUrl             String?
   avatarUrl              String?
+  bio                    String?
+  followerCount          Int?
+  followingCount         Int?
+  contentCount           Int?
+  verified               Boolean?
+  profilePublic          Boolean?
+  profileFetchedAt       DateTime?
+  profileSource          String?
+  profileFetchStatus     String?
   accountType            String?
   resourceType           String
   status                 String
