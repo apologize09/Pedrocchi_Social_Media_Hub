@@ -523,7 +523,7 @@ export const messages = {
       bound: '已绑定平台账号',
       bindFailed: '绑定失败',
       urlBindHint:
-        '输入各平台主页 URL，读取公开主页资料并确认后绑定。读到的公开资料会自动保存。未授权时同步会读取公开作品的标题、链接、发布时间和页面上可见的播放或点赞数。',
+        '输入各平台主页 URL，读取公开主页资料并确认后绑定。读到的公开资料会自动保存。未授权时同步会读取公开视频和 YouTube Shorts 的标题、链接、发布时间和页面上可见的播放或点赞数。',
       previewBind: '读取公开主页',
       previewingBind: '正在读取公开主页',
       confirmBind: '确认绑定',
@@ -1399,7 +1399,7 @@ export const messages = {
       bound: 'Platform account bound',
       bindFailed: 'Failed to bind account',
       urlBindHint:
-        'Enter each platform profile URL, read the public homepage, then bind it to the selected creator. Visible public profile fields are saved automatically. Unauthorized sync also reads public work titles, links, publish times, and visible play or like counts.',
+        'Enter each platform profile URL, read the public homepage, then bind it to the selected creator. Visible public profile fields are saved automatically. Unauthorized sync also reads public videos and YouTube Shorts, including titles, links, publish times, and visible play or like counts.',
       previewBind: 'Read public profile',
       previewingBind: 'Reading public profile',
       confirmBind: 'Confirm bind',

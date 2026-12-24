@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { parsePublicWorksHtml, publicWorksListingUrl } from './publicWorks'
+import { parsePublicWorksHtml, publicWorksListingUrl, publicWorksListingUrls } from './publicWorks'
 import { parseCreatorIntelUrl } from './urlSafety'
 
 describe('public works parser', () => {
   it('reads YouTube public videos from lockup view models', () => {
     const parsed = parseCreatorIntelUrl('https://www.youtube.com/@mkbhd', 'youtube')
     expect(publicWorksListingUrl(parsed)).toBe('https://youtube.com/@mkbhd/videos')
+    expect(publicWorksListingUrls(parsed)).toEqual([
+      'https://youtube.com/@mkbhd/videos',
+      'https://youtube.com/@mkbhd/shorts',
+    ])
     const snapshot = parsePublicWorksHtml({
       parsed,
       listingUrl: publicWorksListingUrl(parsed),
@@ -25,6 +29,27 @@ describe('public works parser', () => {
     expect(snapshot.items[0]?.views).toBe(1_300_000)
     expect(snapshot.items[0]?.publishedAt).toBe('2026-12-23T22:00:00.000Z')
     expect(snapshot.items[0]?.durationSeconds).toBe(467)
+  })
+
+  it('reads YouTube public Shorts from shorts lockup view models', () => {
+    const parsed = parseCreatorIntelUrl('https://www.youtube.com/@Pedrocchi_us', 'youtube')
+    const listingUrl = 'https://youtube.com/@Pedrocchi_us/shorts'
+    const snapshot = parsePublicWorksHtml({
+      parsed,
+      listingUrl,
+      finalUrl: listingUrl,
+      html: `
+        <script>
+          var ytInitialData = {"contents":{"shortsLockupViewModel":{"entityId":"shorts-shelf-item-op9sezbrt1Y","accessibilityText":"Santa vegan, 24 views - play Short","onTap":{"innertubeCommand":{"commandMetadata":{"webCommandMetadata":{"url":"/shorts/op9sezbrt1Y"}},"reelWatchEndpoint":{"videoId":"op9sezbrt1Y"}}},"overlayMetadata":{"primaryText":{"content":"Santa vegan"},"secondRow":{"metadataParts":[{"text":{"content":"24 views"}}]}},"thumbnailViewModel":{"image":{"sources":[{"url":"https://i.ytimg.com/vi/op9sezbrt1Y/oar2.jpg"}]}}}}};
+        </script>
+      `,
+    })
+    expect(snapshot.fetchStatus).toBe('ok')
+    expect(snapshot.items).toHaveLength(1)
+    expect(snapshot.items[0]?.title).toBe('Santa vegan')
+    expect(snapshot.items[0]?.contentType).toBe('short')
+    expect(snapshot.items[0]?.permalink).toBe('https://www.youtube.com/shorts/op9sezbrt1Y')
+    expect(snapshot.items[0]?.views).toBe(24)
   })
 
   it('reads TikTok public works when the page payload includes itemList', () => {

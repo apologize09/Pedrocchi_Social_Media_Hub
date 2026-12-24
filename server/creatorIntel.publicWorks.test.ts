@@ -25,6 +25,15 @@ const youtubeVideosHtml = `
   </body></html>
 `
 
+const youtubeShortsHtml = `
+  <html><head><title>Pedrocchi Channel - YouTube</title></head>
+  <body>
+    <script>
+      var ytInitialData = {"contents":{"shortsLockupViewModel":{"entityId":"shorts-shelf-item-short987","accessibilityText":"Cafe short, 18 views - play Short","onTap":{"innertubeCommand":{"reelWatchEndpoint":{"videoId":"short987"}}},"overlayMetadata":{"primaryText":{"content":"Cafe short"},"secondRow":{"metadataParts":[{"text":{"content":"18 views"}}]}}}}};
+    </script>
+  </body></html>
+`
+
 async function resetSqlite() {
   const prisma = getPrisma()
   await deleteCreatorIntelRecords(prisma)
@@ -63,8 +72,9 @@ describe('Creator intelligence public works sync', () => {
   })
 
   it('collects public works without authorization and keeps them when a later login wall appears', async () => {
-    const fetchMock = vi.fn(async () => {
-      return new Response(youtubeVideosHtml, {
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const url = String(input)
+      return new Response(url.includes('/shorts') ? youtubeShortsHtml : youtubeVideosHtml, {
         status: 200,
         headers: { 'content-type': 'text/html' },
       })
@@ -118,12 +128,26 @@ describe('Creator intelligence public works sync', () => {
       method: 'GET',
       url: `/api/creators/${creator.id}/contents?brandId=${boot.brand.id}`,
     })
-    expect(contents.json().data).toHaveLength(1)
-    expect(contents.json().data[0]?.title).toBe('Cafe morning')
-    expect(contents.json().data[0]?.permalink).toBe('https://www.youtube.com/watch?v=abc123video')
-    expect(contents.json().data[0]?.views).toBe('2400')
+    expect(contents.json().data).toHaveLength(2)
+    expect(contents.json().data.map((row: { title: string }) => row.title).sort()).toEqual([
+      'Cafe morning',
+      'Cafe short',
+    ])
+    expect(
+      contents.json().data.find((row: { title: string }) => row.title === 'Cafe morning')?.permalink,
+    ).toBe('https://www.youtube.com/watch?v=abc123video')
+    expect(
+      contents.json().data.find((row: { title: string }) => row.title === 'Cafe short')?.permalink,
+    ).toBe('https://www.youtube.com/shorts/short987')
+    expect(
+      contents.json().data.find((row: { title: string }) => row.title === 'Cafe morning')?.views,
+    ).toBe('2400')
+    expect(contents.json().data.find((row: { title: string }) => row.title === 'Cafe short')?.views).toBe(
+      '18',
+    )
     expect(await prisma.post.count()).toBe(postsBefore)
     expect(fetchMock.mock.calls.some((call) => String(call.at(0)).includes('/videos'))).toBe(true)
+    expect(fetchMock.mock.calls.some((call) => String(call.at(0)).includes('/shorts'))).toBe(true)
 
     fetchMock.mockImplementation(async () => {
       return new Response('<title>Login</title>', {
@@ -139,7 +163,7 @@ describe('Creator intelligence public works sync', () => {
     expect(again.json().data.status).toBe('queued')
     await runner.runOnce()
     const kept = await prisma.creatorContent.count()
-    expect(kept).toBe(1)
+    expect(kept).toBe(2)
     const failed = await prisma.creatorSyncJob.findUnique({ where: { id: again.json().data.id } })
     expect(failed?.status).toBe('failed')
     expect(failed?.errorCode).toBe('LOGIN_REQUIRED')

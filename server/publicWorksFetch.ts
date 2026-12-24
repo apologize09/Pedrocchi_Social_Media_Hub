@@ -2,6 +2,8 @@ import {
   emptyPublicWorks,
   parsePublicWorksHtml,
   publicWorksListingUrl,
+  publicWorksListingUrls,
+  type PublicWorkItem,
   type PublicWorksSnapshot,
 } from '../src/domain/creatorIntel/publicWorks.ts'
 import {
@@ -19,7 +21,28 @@ export async function fetchPublicCreatorWorks(input: {
   platformUserId: string
 }): Promise<PublicWorksSnapshot> {
   const parsed = resolveAccountUrl(input)
-  const listingUrl = publicWorksListingUrl(parsed)
+  const listingUrls = publicWorksListingUrls(parsed)
+  const listingUrl = listingUrls[0] ?? publicWorksListingUrl(parsed)
+  try {
+    const snapshots: PublicWorksSnapshot[] = []
+    for (const url of listingUrls) {
+      snapshots.push(await fetchListingSnapshot(parsed, url))
+    }
+    return mergePublicWorks(parsed, listingUrl, snapshots)
+  } catch (error) {
+    return emptyPublicWorks(
+      parsed,
+      listingUrl,
+      'failed',
+      error instanceof Error ? error.message : 'Public works fetch failed',
+    )
+  }
+}
+
+async function fetchListingSnapshot(
+  parsed: ParsedCreatorUrl,
+  listingUrl: string,
+): Promise<PublicWorksSnapshot> {
   try {
     let page = await fetchListingPage(listingUrl)
     let snapshot = parsePublicWorksHtml({
@@ -49,6 +72,45 @@ export async function fetchPublicCreatorWorks(input: {
       error instanceof Error ? error.message : 'Public works fetch failed',
     )
   }
+}
+
+function mergePublicWorks(
+  parsed: ParsedCreatorUrl,
+  listingUrl: string,
+  snapshots: PublicWorksSnapshot[],
+): PublicWorksSnapshot {
+  const items: PublicWorkItem[] = []
+  const seen = new Set<string>()
+  for (const snapshot of snapshots) {
+    for (const item of snapshot.items) {
+      if (seen.has(item.platformContentId)) continue
+      seen.add(item.platformContentId)
+      items.push(item)
+    }
+  }
+  if (items.length > 0) {
+    const failed = snapshots.find((snapshot) => snapshot.items.length === 0 && snapshot.fetchStatus !== 'ok')
+    return {
+      platform: parsed.platform,
+      profileUrl: parsed.profileUrl,
+      listingUrl,
+      items,
+      fetchStatus: items.some((item) => item.title && item.permalink) ? 'ok' : 'partial',
+      fetchedAt: snapshots[0]?.fetchedAt ?? new Date().toISOString(),
+      source: 'public_page',
+      failureReason: failed?.failureReason ?? null,
+    }
+  }
+  const login = snapshots.find((snapshot) => snapshot.fetchStatus === 'login_required')
+  if (login) return login
+  const readable = snapshots.find((snapshot) => snapshot.fetchStatus === 'ok')
+  if (readable) return readable
+  return snapshots.find((snapshot) => snapshot.fetchStatus === 'failed') ?? snapshots[0] ?? emptyPublicWorks(
+    parsed,
+    listingUrl,
+    'failed',
+    'Public works fetch failed',
+  )
 }
 
 function resolveAccountUrl(input: {

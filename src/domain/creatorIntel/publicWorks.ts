@@ -31,13 +31,22 @@ export interface PublicWorksSnapshot {
   failureReason: string | null
 }
 
-const MAX_PUBLIC_WORKS = 30
+const MAX_PUBLIC_WORKS = 50
 
 export function publicWorksListingUrl(parsed: ParsedCreatorUrl): string {
-  if (parsed.platform !== 'youtube') return parsed.profileUrl
-  const url = new URL(parsed.profileUrl)
-  const path = url.pathname.replace(/\/$/, '')
-  url.pathname = path.endsWith('/videos') ? path : `${path}/videos`
+  return publicWorksListingUrls(parsed)[0] ?? parsed.profileUrl
+}
+
+export function publicWorksListingUrls(parsed: ParsedCreatorUrl): string[] {
+  if (parsed.platform !== 'youtube') return [parsed.profileUrl]
+  const videos = youtubeTabUrl(parsed.profileUrl, 'videos')
+  return [videos, youtubeTabUrl(parsed.profileUrl, 'shorts')]
+}
+
+function youtubeTabUrl(profileUrl: string, tab: 'videos' | 'shorts'): string {
+  const url = new URL(profileUrl)
+  const path = url.pathname.replace(/\/$/, '').replace(/\/(videos|shorts)$/, '')
+  url.pathname = `${path}/${tab}`
   url.search = ''
   url.hash = ''
   return url.toString()
@@ -114,7 +123,13 @@ export function parsePublicWorksHtml(input: {
 
 function listingLooksReadable(platform: IntelPlatform, html: string): boolean {
   if (platform === 'youtube') {
-    return html.includes('ytInitialData') && (html.includes('lockupViewModel') || html.includes('videoRenderer') || html.includes('"tabRenderer"'))
+    return (
+      html.includes('ytInitialData') &&
+      (html.includes('lockupViewModel') ||
+        html.includes('shortsLockupViewModel') ||
+        html.includes('videoRenderer') ||
+        html.includes('"tabRenderer"'))
+    )
   }
   if (platform === 'tiktok') {
     const videoCount = readTikTokVideoCount(html)
@@ -143,6 +158,14 @@ function parseYouTubeWorks(html: string, fetchedAt: string): PublicWorkItem[] {
       const renderer = asRecord(node.videoRenderer) ?? asRecord(node.gridVideoRenderer)
       if (renderer) {
         const item = workFromYouTubeRenderer(renderer, fetchedAt)
+        if (item && !seen.has(item.platformContentId)) {
+          seen.add(item.platformContentId)
+          items.push(item)
+        }
+      }
+      const shortLockup = asRecord(node.shortsLockupViewModel)
+      if (shortLockup) {
+        const item = workFromYouTubeShort(shortLockup)
         if (item && !seen.has(item.platformContentId)) {
           seen.add(item.platformContentId)
           items.push(item)
@@ -178,6 +201,62 @@ function workFromYouTubeLockup(lockup: Record<string, unknown>, fetchedAt: strin
     comments: null,
     raw: { videoId, title, viewsText: viewsText?.label ?? viewsText?.text ?? null, publishedText: publishedText?.label ?? null },
   }
+}
+
+function workFromYouTubeShort(lockup: Record<string, unknown>): PublicWorkItem | null {
+  const endpoint = asRecord(asRecord(asRecord(lockup.onTap)?.innertubeCommand)?.reelWatchEndpoint)
+  const videoId =
+    (typeof endpoint?.videoId === 'string' && endpoint.videoId) ||
+    shortIdFromEntity(lockup.entityId) ||
+    shortIdFromUrl(asRecord(asRecord(asRecord(lockup.onTap)?.innertubeCommand)?.commandMetadata)?.webCommandMetadata)
+  if (!videoId) return null
+  const overlay = asRecord(lockup.overlayMetadata)
+  const title = textContent(overlay?.primaryText)
+  const viewsText = shortViewsText(overlay) ?? viewsFromAccessibility(lockup.accessibilityText)
+  return {
+    platformContentId: videoId,
+    contentType: 'short',
+    title,
+    caption: null,
+    permalink: `https://www.youtube.com/shorts/${videoId}`,
+    thumbnailUrl: firstThumbnail(lockup.thumbnailViewModel) ?? firstThumbnail(endpoint?.thumbnail),
+    publishedAt: null,
+    publishedText: null,
+    durationSeconds: null,
+    views: parsePublicCount(viewsText),
+    likes: null,
+    comments: null,
+    raw: { videoId, title, viewsText, accessibilityText: lockup.accessibilityText ?? null },
+  }
+}
+
+function shortIdFromEntity(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const match = value.match(/shorts-shelf-item-([A-Za-z0-9_-]{6,})/)
+  return match?.[1] ?? null
+}
+
+function shortIdFromUrl(value: unknown): string | null {
+  const url = asRecord(value)?.url
+  if (typeof url !== 'string') return null
+  const match = url.match(/\/shorts\/([A-Za-z0-9_-]{6,})/)
+  return match?.[1] ?? null
+}
+
+function shortViewsText(overlay: Record<string, unknown> | null): string | null {
+  const parts = asRecord(overlay?.secondRow)?.metadataParts
+  if (!Array.isArray(parts)) return null
+  for (const part of parts) {
+    const text = textContent(asRecord(part)?.text)
+    if (text) return text
+  }
+  return null
+}
+
+function viewsFromAccessibility(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const match = value.match(/([\d.,]+\s*(?:million|billion|thousand|[kmb])?)\s*views?/i)
+  return match?.[1] ?? null
 }
 
 function workFromYouTubeRenderer(renderer: Record<string, unknown>, fetchedAt: string): PublicWorkItem | null {
