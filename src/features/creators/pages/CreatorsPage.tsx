@@ -57,8 +57,9 @@ export function CreatorsPage() {
         })
         setMessage(t.creators.updated)
       } else {
+        const creatorId = createId()
         await getLocalRepositories().creators.upsert({
-          id: createId(),
+          id: creatorId,
           workspaceId: data.workspaceId,
           brandId: data.brandId,
           name: name.trim(),
@@ -66,6 +67,7 @@ export function CreatorsPage() {
           createdAt: now,
           updatedAt: now,
         })
+        setSelectedCreatorId(creatorId)
         setMessage(t.creators.created)
       }
       resetForm()

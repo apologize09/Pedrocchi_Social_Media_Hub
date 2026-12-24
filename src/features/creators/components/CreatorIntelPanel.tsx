@@ -3,7 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isCreatorIntelAvailable } from '@/app/services'
 import { Button } from '@/components/ui/button'
 import type { CreatorIntelCapabilitiesResponse } from '@/domain/creatorIntel/types'
+import {
+  CreatorIntelUrlError,
+  parseCreatorIntelUrl,
+  type ParsedCreatorUrl,
+} from '@/domain/creatorIntel/urlSafety'
 import type { Creator } from '@/domain/entities'
+import { PLATFORMS, type Platform } from '@/domain/enums'
 import {
   acceptCreatorDiscoveryCandidate,
   bindAuthorizationResource,
@@ -62,8 +68,17 @@ export function CreatorIntelPanel({
   const [activeConnectionId, setActiveConnectionId] = useState('')
   const [url, setUrl] = useState('')
   const [query, setQuery] = useState('')
-  const [bindUrl, setBindUrl] = useState('')
+  const [platformUrls, setPlatformUrls] = useState<Record<Platform, string>>({
+    youtube: '',
+    instagram: '',
+    facebook: '',
+    tiktok: '',
+  })
+  const [bindPreview, setBindPreview] = useState<
+    Array<{ platform: Platform; url: string; parsed?: ParsedCreatorUrl; error?: string }>
+  >([])
   const [acceptCreatorId, setAcceptCreatorId] = useState('')
+  const [urlDraftCreatorId, setUrlDraftCreatorId] = useState(selectedCreatorId)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -117,6 +132,45 @@ export function CreatorIntelPanel({
     () => creators.find((item) => item.id === selectedCreatorId) ?? null,
     [creators, selectedCreatorId],
   )
+
+  if (urlDraftCreatorId !== selectedCreatorId) {
+    setUrlDraftCreatorId(selectedCreatorId)
+    setBindPreview([])
+    setPlatformUrls({ youtube: '', instagram: '', facebook: '', tiktok: '' })
+  }
+
+  function previewPlatformUrls() {
+    const rows: Array<{
+      platform: Platform
+      url: string
+      parsed?: ParsedCreatorUrl
+      error?: string
+    }> = []
+    for (const platform of PLATFORMS) {
+      const url = platformUrls[platform].trim()
+      if (!url) continue
+      try {
+        const parsed = parseCreatorIntelUrl(url, platform)
+        if (parsed.kind !== 'account' || !parsed.platformUserId) {
+          rows.push({ platform, url, error: t.creators.previewNeedAccountUrl })
+          continue
+        }
+        rows.push({ platform, url, parsed })
+      } catch (err) {
+        rows.push({
+          platform,
+          url,
+          error: err instanceof CreatorIntelUrlError ? err.message : t.creators.bindFailed,
+        })
+      }
+    }
+    setBindPreview(rows)
+    setError(rows.length === 0 ? t.creators.previewNeedUrl : null)
+    setMessage(null)
+  }
+
+  const previewReady =
+    bindPreview.length > 0 && bindPreview.every((row) => row.parsed && !row.error)
 
   if (!intelAvailable) {
     return (
@@ -431,30 +485,70 @@ export function CreatorIntelPanel({
         {selectedCreator ? (
           <>
             <p className="mt-1 text-xs text-muted-foreground">{selectedCreator.name}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t.creators.urlBindHint}</p>
+            <div className="mt-3 grid gap-2">
+              {PLATFORMS.map((platform) => (
+                <label key={platform} className="grid gap-1 text-sm">
+                  <span className="text-xs text-muted-foreground">{t.enums.platforms[platform]}</span>
+                  <input
+                    className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+                    placeholder={t.creators.platformUrlPlaceholder[platform]}
+                    value={platformUrls[platform]}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setPlatformUrls((current) => ({ ...current, [platform]: value }))
+                      setBindPreview([])
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <input
-                className="min-w-[240px] flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-                placeholder={t.creators.urlPlaceholder}
-                value={bindUrl}
-                onChange={(event) => setBindUrl(event.target.value)}
-              />
               <Button
-                disabled={busy || !bindUrl.trim()}
+                variant="outline"
+                disabled={busy || PLATFORMS.every((platform) => !platformUrls[platform].trim())}
+                onClick={previewPlatformUrls}
+              >
+                {t.creators.previewBind}
+              </Button>
+              <Button
+                disabled={busy || !previewReady}
                 onClick={() =>
                   void run(async () => {
-                    await bindCreatorPlatformAccount({
-                      creatorId: selectedCreator.id,
-                      brandId,
-                      url: bindUrl.trim(),
-                    })
-                    setBindUrl('')
+                    for (const row of bindPreview) {
+                      if (!row.parsed) continue
+                      await bindCreatorPlatformAccount({
+                        creatorId: selectedCreator.id,
+                        brandId,
+                        url: row.url,
+                      })
+                    }
+                    setPlatformUrls({ youtube: '', instagram: '', facebook: '', tiktok: '' })
+                    setBindPreview([])
                     setMessage(t.creators.bound)
                   }, t.creators.bindFailed)
                 }
               >
-                {t.creators.bindUrl}
+                {t.creators.confirmBind}
               </Button>
             </div>
+            {bindPreview.length > 0 ? (
+              <ul className="mt-3 space-y-2">
+                <li className="text-xs text-muted-foreground">{t.creators.previewReady}</li>
+                {bindPreview.map((row) => (
+                  <li key={row.platform} className="rounded border border-border/70 px-3 py-2 text-sm">
+                    <div className="font-medium">{t.enums.platforms[row.platform]}</div>
+                    {row.parsed ? (
+                      <div className="text-xs text-muted-foreground">
+                        {row.parsed.handle ?? row.parsed.platformUserId} · {row.parsed.profileUrl}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-danger">{row.error}</div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <ul className="mt-3 space-y-2">
               {accounts.length === 0 ? (
                 <li className="text-sm text-muted-foreground">{t.creators.emptyAccounts}</li>
