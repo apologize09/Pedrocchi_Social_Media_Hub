@@ -74,16 +74,22 @@ export function createCreatorIntelAnalyticsService(prisma: PrismaClient) {
       }
 
       const creators = await prisma.creator.findMany({
-        where: { brandId: brand.id, deletedAt: null },
+        where: { brandId: brand.id },
       })
-      const creatorName = new Map(creators.map((item) => [item.id, item.name]))
+      const creatorById = new Map(creators.map((item) => [item.id, item]))
+      const creatorName = (creatorId: string) => creatorById.get(creatorId)?.name ?? creatorId
+      const creatorDeleted = (creatorId: string) => {
+        const creator = creatorById.get(creatorId)
+        return !creator || Boolean(creator.deletedAt)
+      }
 
       const contentRows = contents.map((content) => {
         const metrics = latestNonNullContentMetrics(snapshotsByContent.get(content.id) ?? [])
         return {
           id: content.id,
           creatorId: content.creatorId,
-          creatorName: creatorName.get(content.creatorId) ?? content.creatorId,
+          creatorName: creatorName(content.creatorId),
+          creatorDeleted: creatorDeleted(content.creatorId),
           platformAccountId: content.platformAccountId,
           platform: content.platform,
           title: content.title,
@@ -118,7 +124,8 @@ export function createCreatorIntelAnalyticsService(prisma: PrismaClient) {
       const byCreator = [...byCreatorMap.entries()]
         .map(([creatorId, rows]) => ({
           creatorId,
-          creatorName: creatorName.get(creatorId) ?? creatorId,
+          creatorName: creatorName(creatorId),
+          creatorDeleted: creatorDeleted(creatorId),
           contentCount: rows.length,
           ...sumKnownContentMetrics(rows).totals,
         }))
@@ -152,6 +159,43 @@ export function createCreatorIntelAnalyticsService(prisma: PrismaClient) {
           ...(query.creatorId ? { creatorId: query.creatorId } : {}),
         },
       })
+      const brandAccounts = query.creatorId
+        ? await prisma.creatorPlatformAccount.findMany({
+            where: {
+              brandId: brand.id,
+              ...(query.platform ? { platform: query.platform } : {}),
+            },
+          })
+        : accounts
+      const orphanedAccountRows = brandAccounts.filter((account) => creatorDeleted(account.creatorId))
+      const orphanedContents =
+        orphanedAccountRows.length === 0
+          ? []
+          : await prisma.creatorContent.findMany({
+              where: {
+                brandId: brand.id,
+                deletedAt: null,
+                platformAccountId: { in: orphanedAccountRows.map((account) => account.id) },
+              },
+              select: { platformAccountId: true },
+            })
+      const contentCountByAccount = new Map<string, number>()
+      for (const content of orphanedContents) {
+        contentCountByAccount.set(
+          content.platformAccountId,
+          (contentCountByAccount.get(content.platformAccountId) ?? 0) + 1,
+        )
+      }
+      const orphanedAccounts = orphanedAccountRows.map((account) => ({
+        id: account.id,
+        creatorId: account.creatorId,
+        creatorName: creatorName(account.creatorId),
+        platform: account.platform,
+        handle: account.handle,
+        displayName: account.displayName,
+        profileUrl: account.profileUrl,
+        contentCount: contentCountByAccount.get(account.id) ?? 0,
+      }))
       const accountSnapshots = await prisma.creatorAccountMetricSnapshot.findMany({
         where: { platformAccountId: { in: accounts.map((item) => item.id) } },
         orderBy: { capturedAt: 'desc' },
@@ -185,6 +229,7 @@ export function createCreatorIntelAnalyticsService(prisma: PrismaClient) {
         byPlatform,
         byCreator,
         topContents,
+        orphanedAccounts,
         trend,
         metricKeys: INTEL_CONTENT_METRIC_KEYS,
       }

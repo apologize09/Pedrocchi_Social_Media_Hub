@@ -646,6 +646,7 @@ export interface CreatorIntelAnalyticsResponse {
   byCreator: Array<{
     creatorId: string
     creatorName: string
+    creatorDeleted?: boolean
     contentCount: number
     views: string | null
     likes: string | null
@@ -653,7 +654,10 @@ export interface CreatorIntelAnalyticsResponse {
   }>
   topContents: Array<{
     id: string
+    creatorId?: string
     creatorName: string
+    creatorDeleted?: boolean
+    platformAccountId?: string
     platform: string
     title: string | null
     views: string | null
@@ -662,11 +666,32 @@ export interface CreatorIntelAnalyticsResponse {
     reach: string | null
     impressions: string | null
   }>
+  orphanedAccounts?: Array<{
+    id: string
+    creatorId: string
+    creatorName: string
+    platform: string
+    handle: string | null
+    displayName: string | null
+    profileUrl: string | null
+    contentCount: number
+  }>
   trend: Array<{
     captureBucket: string
     views: string | null
     likes: string | null
   }>
+}
+
+export async function rebindCreatorPlatformAccount(input: {
+  accountId: string
+  brandId: string
+  creatorId: string
+}) {
+  return api<CreatorIntelAccount>(`/api/creator-accounts/${input.accountId}/rebind`, {
+    method: 'POST',
+    body: JSON.stringify({ brandId: input.brandId, creatorId: input.creatorId }),
+  })
 }
 
 export interface CreatorIntelInsight {

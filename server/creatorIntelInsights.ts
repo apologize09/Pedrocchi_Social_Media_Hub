@@ -61,7 +61,7 @@ export function createCreatorIntelInsightsService(prisma: PrismaClient) {
       }
 
       const creators = await prisma.creator.findMany({
-        where: { brandId: brand.id, deletedAt: null },
+        where: { brandId: brand.id },
       })
       const creatorName = new Map(creators.map((item) => [item.id, item.name]))
 

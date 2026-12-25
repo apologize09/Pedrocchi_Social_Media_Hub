@@ -365,6 +365,17 @@ export async function buildServer() {
     return ok(await discovery.bindAccount({ creatorId: id, ...body }))
   })
 
+  app.post('/api/creator-accounts/:accountId/rebind', async (request) => {
+    const { accountId } = request.params as { accountId: string }
+    const body = z
+      .object({
+        brandId: z.string().min(1),
+        creatorId: z.string().min(1),
+      })
+      .parse(request.body)
+    return ok(await discovery.rebindAccount({ accountId, ...body }))
+  })
+
   app.post('/api/creators/:id/accounts/:accountId/refresh-profile', async (request) => {
     const { id, accountId } = request.params as { id: string; accountId: string }
     const body = z.object({ brandId: z.string().min(1) }).parse(request.body)
