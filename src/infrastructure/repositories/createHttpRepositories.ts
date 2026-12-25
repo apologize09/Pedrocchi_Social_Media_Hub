@@ -28,12 +28,13 @@ interface ApiFailure {
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers)
+  if (init?.body != null && init.body !== '' && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json')
+  }
   const response = await fetch(path, {
     ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   })
   const payload = (await response.json()) as ApiSuccess<T> | ApiFailure | Record<string, unknown>
   if (!response.ok || !('ok' in payload) || payload.ok !== true) {
