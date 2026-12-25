@@ -131,7 +131,7 @@ describe('Creator intelligence OAuth and authorized sync', () => {
       payload: { brandId: boot.brand.id, platformAccountId: account.id },
     })
     expect(queued.statusCode).toBe(200)
-    expect(queued.json().data.status).toBe('blocked')
+    expect(queued.json().data.status).toBe('queued')
     expect(await getPrisma().creatorContent.count()).toBe(0)
     expect(await getPrisma().post.count()).toBe(postsBefore)
     await app.close()
@@ -254,12 +254,12 @@ describe('Creator intelligence OAuth and authorized sync', () => {
     expect(stored?.accessTokenCipher).toBeNull()
     expect(stored?.status).toBe('revoked')
 
-    const blocked = await app.inject({
+    const publicQueued = await app.inject({
       method: 'POST',
       url: '/api/creator-sync/jobs',
       payload: { brandId: boot.brand.id, platformAccountId: account.id },
     })
-    expect(blocked.json().data.status).toBe('blocked')
+    expect(publicQueued.json().data.status).toBe('queued')
 
     const cipherRows = await getPrisma().$queryRawUnsafe<Array<{ count: number }>>(
       `SELECT COUNT(*) as count FROM platform_connections WHERE accessTokenCipher IS NOT NULL AND accessTokenCipher NOT LIKE 'v1.%'`,

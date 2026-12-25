@@ -9,7 +9,7 @@ import {
   type ParsedCreatorUrl,
 } from '../src/domain/creatorIntel/urlSafety.ts'
 
-const MAX_BYTES = 3_000_000
+const MAX_BYTES = 4_000_000
 const MAX_REDIRECTS = 5
 const FETCH_TIMEOUT_MS = 12_000
 
@@ -44,7 +44,7 @@ export async function fetchPublicCreatorProfile(url: string): Promise<{
   }
 }
 
-async function fetchPublicHtml(startUrl: string): Promise<{ finalUrl: string; html: string }> {
+export async function fetchPublicHtml(startUrl: string): Promise<{ finalUrl: string; html: string }> {
   let current = startUrl
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const response = await fetch(current, {
