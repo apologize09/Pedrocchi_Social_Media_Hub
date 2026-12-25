@@ -12,6 +12,7 @@ import type { IntelPlatform, ProviderErrorCode, ProviderResult } from '../src/do
 import { ApiError } from './http.ts'
 import { fetchPublicCreatorProfile } from './publicProfileFetch.ts'
 import { getCreatorPlatformProvider } from './providers/index.ts'
+import { isActiveCreator, reassignPlatformAccount } from './reassignCreatorAccount.ts'
 
 function throwProviderError(result: ProviderResult<unknown>): never {
   const code = result.errorCode ?? 'UNAVAILABLE'
@@ -469,6 +470,16 @@ export function createCreatorDiscoveryService(prisma: PrismaClient) {
       return toAccount(account)
     },
 
+    async rebindAccount(input: { accountId: string; brandId: string; creatorId: string }) {
+      const brand = await requireBrand(prisma, input.brandId)
+      const account = await reassignPlatformAccount(prisma, {
+        accountId: input.accountId,
+        brandId: brand.id,
+        creatorId: input.creatorId,
+      })
+      return toAccount(account)
+    },
+
     async refreshPublicProfile(input: {
       creatorId: string
       accountId: string
@@ -521,7 +532,16 @@ async function upsertBoundAccount(input: {
   })
   if (existing) {
     if (existing.creatorId !== input.creatorId) {
-      throw new ApiError(409, 'CONFLICT', 'Platform account is already bound to another creator')
+      if (await isActiveCreator(input.prisma, existing.creatorId, input.brand.id)) {
+        throw new ApiError(409, 'CONFLICT', 'Platform account is already bound to another creator')
+      }
+      const reassigned = await reassignPlatformAccount(input.prisma, {
+        accountId: existing.id,
+        brandId: input.brand.id,
+        creatorId: input.creatorId,
+      })
+      if (!input.profile) return reassigned
+      return savePublicProfile(input.prisma, reassigned.id, input.profile, reassigned)
     }
     if (!input.profile) return existing
     return savePublicProfile(input.prisma, existing.id, input.profile, existing)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getLocalRepositories, isCreatorIntelAvailable } from '@/app/services'
+import { Button } from '@/components/ui/button'
 import type { Creator } from '@/domain/entities'
 import { PLATFORMS, type Platform } from '@/domain/enums'
 import { useWorkspaceBootstrap } from '@/hooks/useWorkspaceBootstrap'
@@ -9,6 +10,7 @@ import { labelPlatform } from '@/i18n/enumLabels'
 import { useLocale } from '@/i18n/useLocale'
 import {
   fetchCreatorIntelAnalytics,
+  rebindCreatorPlatformAccount,
   type CreatorIntelAnalyticsResponse,
 } from '@/infrastructure/repositories/createHttpRepositories'
 
@@ -25,6 +27,18 @@ function platformLabel(t: ReturnType<typeof useLocale>['t'], platform: string): 
     : platform
 }
 
+function creatorLabel(name: string, deleted: boolean | undefined, deletedLabel: string): string {
+  return deleted ? `${name}（${deletedLabel}）` : name
+}
+
+function accountLabel(account: {
+  displayName: string | null
+  handle: string | null
+  id: string
+}): string {
+  return account.displayName || account.handle || account.id
+}
+
 export function CreatorAnalyticsPage() {
   const { t } = useLocale()
   const bootstrap = useWorkspaceBootstrap()
@@ -34,6 +48,11 @@ export function CreatorAnalyticsPage() {
   const [creatorId, setCreatorId] = useState('')
   const [data, setData] = useState<CreatorIntelAnalyticsResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
+  const [rebindTargets, setRebindTargets] = useState<Record<string, string>>({})
+  const [rebindBusyId, setRebindBusyId] = useState<string | null>(null)
+  const [rebindMessage, setRebindMessage] = useState<string | null>(null)
+  const [rebindError, setRebindError] = useState<string | null>(null)
 
   const brandId = bootstrap.data?.brand.id ?? null
 
@@ -73,7 +92,7 @@ export function CreatorAnalyticsPage() {
     return () => {
       cancelled = true
     }
-  }, [brandId, creatorId, intelAvailable, platform, t.creatorAnalytics.loadFailed])
+  }, [brandId, creatorId, intelAvailable, platform, refreshTick, t.creatorAnalytics.loadFailed])
 
   const kpis = useMemo(() => {
     if (!data) return []
@@ -159,6 +178,8 @@ export function CreatorAnalyticsPage() {
       ) : null}
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {rebindMessage ? <p className="text-sm text-success">{rebindMessage}</p> : null}
+      {rebindError ? <p className="text-sm text-danger">{rebindError}</p> : null}
       {intelAvailable && !data && !error ? (
         <p className="text-sm text-muted-foreground">{t.creatorAnalytics.loading}</p>
       ) : null}
@@ -228,7 +249,13 @@ export function CreatorAnalyticsPage() {
                 <tbody>
                   {data.byCreator.map((row) => (
                     <tr key={row.creatorId} className="border-t border-border">
-                      <td className="py-2">{row.creatorName}</td>
+                      <td className="py-2">
+                        {creatorLabel(
+                          row.creatorName,
+                          row.creatorDeleted,
+                          t.creatorAnalytics.deletedCreator,
+                        )}
+                      </td>
                       <td className="py-2 tabular-nums">{row.contentCount}</td>
                       <td className="py-2 tabular-nums">{formatIntelCount(row.views)}</td>
                       <td className="py-2 tabular-nums">{formatIntelCount(row.likes)}</td>
@@ -238,6 +265,99 @@ export function CreatorAnalyticsPage() {
               </table>
             )}
           </section>
+
+          {(data.orphanedAccounts?.length ?? 0) > 0 ? (
+            <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
+              <h3 className="text-base font-semibold">{t.creatorAnalytics.orphanedTitle}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{t.creatorAnalytics.orphanedHint}</p>
+              <table className="mt-3 w-full text-left text-sm">
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <th className="py-1 font-medium">{t.creatorAnalytics.creator}</th>
+                    <th className="py-1 font-medium">{t.creatorAnalytics.platform}</th>
+                    <th className="py-1 font-medium">{t.creatorAnalytics.orphanedAccount}</th>
+                    <th className="py-1 font-medium">{t.creatorAnalytics.orphanedWorks}</th>
+                    <th className="py-1 font-medium">{t.creatorAnalytics.rebindCreator}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.orphanedAccounts?.map((account) => (
+                    <tr key={account.id} className="border-t border-border">
+                      <td className="py-2">
+                        {creatorLabel(
+                          account.creatorName,
+                          true,
+                          t.creatorAnalytics.deletedCreator,
+                        )}
+                      </td>
+                      <td className="py-2">{platformLabel(t, account.platform)}</td>
+                      <td className="py-2">{accountLabel(account)}</td>
+                      <td className="py-2 tabular-nums">{account.contentCount}</td>
+                      <td className="py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            className="rounded-[var(--radius)] border border-border bg-surface px-2 py-1 text-foreground"
+                            aria-label={t.creatorAnalytics.rebindSelect}
+                            value={rebindTargets[account.id] ?? ''}
+                            onChange={(event) => {
+                              const value = event.target.value
+                              setRebindTargets((current) => ({ ...current, [account.id]: value }))
+                              setRebindError(null)
+                              setRebindMessage(null)
+                            }}
+                          >
+                            <option value="">{t.creatorAnalytics.rebindSelect}</option>
+                            {creators.map((creator) => (
+                              <option key={creator.id} value={creator.id}>
+                                {creator.name}
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            size="sm"
+                            disabled={rebindBusyId === account.id}
+                            onClick={() => {
+                              const targetId = rebindTargets[account.id]
+                              if (!brandId || !targetId) {
+                                setRebindError(t.creatorAnalytics.rebindNeedCreator)
+                                return
+                              }
+                              setRebindBusyId(account.id)
+                              setRebindError(null)
+                              setRebindMessage(null)
+                              void rebindCreatorPlatformAccount({
+                                accountId: account.id,
+                                brandId,
+                                creatorId: targetId,
+                              })
+                                .then(() => {
+                                  setRebindMessage(t.creatorAnalytics.rebindSuccess)
+                                  setRefreshTick((value) => value + 1)
+                                })
+                                .catch((err: unknown) => {
+                                  setRebindError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : t.creatorAnalytics.rebindFailed,
+                                  )
+                                })
+                                .finally(() => {
+                                  setRebindBusyId(null)
+                                })
+                            }}
+                          >
+                            {rebindBusyId === account.id
+                              ? t.creatorAnalytics.rebinding
+                              : t.creatorAnalytics.rebindCreator}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
 
           <section className="rounded-[var(--radius)] border border-border bg-surface p-4">
             <h3 className="text-base font-semibold">{t.creatorAnalytics.topContents}</h3>
@@ -259,7 +379,13 @@ export function CreatorAnalyticsPage() {
                   {data.topContents.map((row) => (
                     <tr key={row.id} className="border-t border-border">
                       <td className="py-2">{row.title ?? row.id}</td>
-                      <td className="py-2">{row.creatorName}</td>
+                      <td className="py-2">
+                        {creatorLabel(
+                          row.creatorName,
+                          row.creatorDeleted,
+                          t.creatorAnalytics.deletedCreator,
+                        )}
+                      </td>
                       <td className="py-2">{platformLabel(t, row.platform)}</td>
                       <td className="py-2 tabular-nums">{formatIntelCount(row.views)}</td>
                       <td className="py-2 tabular-nums">{formatIntelCount(row.likes)}</td>

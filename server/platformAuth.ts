@@ -6,6 +6,7 @@ import type { IntelPlatform } from '../src/domain/creatorIntel/types.ts'
 import { decryptSecret, encryptSecret, isTokenVaultConfigured } from './crypto/tokenVault.ts'
 import { serverEnv } from './env.ts'
 import { ApiError } from './http.ts'
+import { isActiveCreator, reassignPlatformAccount } from './reassignCreatorAccount.ts'
 import { getAuthAdapter, type AuthProviderId, type AuthorizedResource } from './providers/auth/index.ts'
 import { createPkcePair, randomUrlSafe, sha256Hex } from './providers/auth/pkce.ts'
 
@@ -264,7 +265,14 @@ export function createPlatformAuthService(prisma: PrismaClient) {
         },
       })
       if (existing && existing.creatorId !== creator.id) {
-        throw new ApiError(409, 'CONFLICT', 'Platform account is already bound to another creator')
+        if (await isActiveCreator(prisma, existing.creatorId, connection.brandId)) {
+          throw new ApiError(409, 'CONFLICT', 'Platform account is already bound to another creator')
+        }
+        await reassignPlatformAccount(prisma, {
+          accountId: existing.id,
+          brandId: connection.brandId,
+          creatorId: creator.id,
+        })
       }
 
       const account = existing
